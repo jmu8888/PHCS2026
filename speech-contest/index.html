@@ -93,7 +93,7 @@ details.rules ul{margin:8px 0 0;padding-left:20px;font-size:13px;color:#374151}
 .jpick-row label.grow{flex:1;min-width:200px}
 .jpick-row select{font-size:17px;padding:9px 10px;color:var(--ink)}
 
-.curpick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 14px;margin-bottom:10px}
+.curpick{display:inline-flex;align-items:center;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:4px 8px 4px 12px;color:var(--ok)}
 .curpick select{font-size:16px;min-width:220px}
 tr.curow td{background:#ecfdf5}
 
@@ -713,18 +713,16 @@ function viewRun(v){
       <h2 style="margin:0">选手与赛程</h2>
       <div class="row">
         ${groupSelect()}
+        <span class="curpick"><b>当前选手</b>
+        <select id="cursel">
+          <option value="">（无，全部关闭）</option>
+          ${S.contestants.filter(inGroup).map(c => `<option value="${esc(c.id)}" ${openNow && openNow.id === c.id ? "selected" : ""}>${esc(c.no)}${c.name ? " " + esc(c.name) : ""}　（已提交 ${submittedCount(c.id)}/${J}）</option>`).join("")}
+        </select></span>
         <button class="small primary" id="b-add">＋ 添加选手</button>
         <button class="small" id="b-bulk">批量导入</button>
       </div>
     </div>
-    <div class="curpick">
-      <label for="cursel"><b>当前评分选手</b></label>
-      <select id="cursel">
-        <option value="">（无，全部关闭）</option>
-        ${S.contestants.filter(inGroup).map(c => `<option value="${esc(c.id)}" ${openNow && openNow.id === c.id ? "selected" : ""}>${esc(c.no)}${c.name ? " " + esc(c.name) : ""}　（已提交 ${submittedCount(c.id)}/${J}）</option>`).join("")}
-      </select>
-      <span class="muted small">选中的选手开放评分，其他选手一律关闭；评委只能看到并评分这一位。</span>
-    </div>
+    <p class="muted small" style="margin:0 0 6px">在“当前选手”下拉框里选中的选手进入评分状态，其他选手一律关闭；每位评委只能看到这一位当前选手。</p>
     <p class="muted small" style="margin:0 0 8px">实际用时（计时员记录）输入格式如 2:45，系统自动计算时间扣分：${esc(timeRuleText(st))}。“其他罚分”用于组委会认定的其他扣分。</p>
     <div class="tscroll"><table>
       <tr><th>顺序</th><th>抽签号</th><th>姓名</th><th>组别</th><th>学校</th><th>题目</th><th class="c">已提交</th><th class="c">实际用时</th><th class="c">时间扣分</th><th class="c">其他罚分</th><th class="noprint"></th></tr>
