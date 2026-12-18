@@ -25,25 +25,30 @@
 
 > 评委打的“时间控制”分只看节奏和收尾，超时或时间不足的扣分由总控根据计时统一执行，评委不用自己扣。
 
-## 正式使用：配置 Firebase 实时数据库（免费，约 5 分钟）
+## 数据库（已配置）
 
-各位评委用不同的手机或电脑打分，所以需要一个共享的数据库来同步分数。
+本系统使用 Firebase 项目 **PhillyCS2026** 的 Realtime Database：`https://phillycs2026-default-rtdb.firebaseio.com`，所有数据放在 `speech2026` 节点下。这个地址已经写进 `index.html` 的 `CONFIG.DB_URL`。
 
-1. 打开 <https://console.firebase.google.com>，用 Google 账号新建一个项目（名字随意，例如 `phcs2026`）。
-2. 在左侧菜单进入 **Build → Realtime Database → Create Database**，地区选 `us-central1`，选 **Start in test mode**。
-3. 进入 **Rules** 页，把规则改成下面这样（只开放本系统用的节点），然后点 Publish：
-   ```json
-   {
-     "rules": {
-       "speech2026": { ".read": true, ".write": true }
-     }
-   }
-   ```
-4. 复制数据库地址，例如 `https://phcs2026-default-rtdb.firebaseio.com`。
-5. 编辑 `index.html` 开头的 `CONFIG`，把地址填进去：`DB_URL: "https://phcs2026-default-rtdb.firebaseio.com"`。
-   - 如果不想改文件，也可以把这样的链接发给评委：`.../index.html?db=https://phcs2026-default-rtdb.firebaseio.com`。打开一次后浏览器会记住这个地址。
+### 数据库规则（重要）
 
-如果 `DB_URL` 留空，系统会以**单机模式**运行，数据只存在当前浏览器里。这个模式适合试用，也可以在同一台电脑上开多个标签页模拟评委和总控。
+数据库是用 test mode 创建的，**30 天后会自动拒绝所有读写**。为了不受这个限制，同时只开放本系统要用的节点，请在 Firebase 控制台 → Realtime Database → **Rules** 里把规则替换成下面的内容，然后点 **Publish**：
+
+```json
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "speech2026": { ".read": true, ".write": true }
+  }
+}
+```
+
+比赛结束、备份好数据之后，可以把 `speech2026` 里的两个 `true` 都改成 `false`，把数据库锁起来。
+
+### 换数据库或临时测试
+
+- 把 `CONFIG.DB_URL` 改成空字符串 `""`，系统就切换到**单机模式**，数据只存在当前浏览器里，适合试用。
+- 也可以不改文件，在网址后面加 `?db=数据库地址`，或在总控的“系统设置 → 数据与连接”里切换。这两种方式只对当前设备生效。
 
 ## 比赛当天流程
 
