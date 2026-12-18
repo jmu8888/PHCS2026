@@ -93,6 +93,10 @@ details.rules ul{margin:8px 0 0;padding-left:20px;font-size:13px;color:#374151}
 .jpick-row label.grow{flex:1;min-width:200px}
 .jpick-row select{font-size:17px;padding:9px 10px;color:var(--ink)}
 
+.curpick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px 14px;margin-bottom:10px}
+.curpick select{font-size:16px;min-width:220px}
+tr.curow td{background:#ecfdf5}
+
 /* admin */
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
 .tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:10px 14px;color:var(--muted)}
@@ -532,82 +536,30 @@ function myStatus(cid){ const r = myRec(cid); return !r ? "none" : r.submitted ?
 const statusBadge = st => st === "open" ? `<span class="badge b-open">评分中</span>` : st === "closed" ? `<span class="badge b-closed">已结束</span>` : `<span class="badge b-pending">未开始</span>`;
 const myBadge = s => s === "sub" ? `<span class="badge b-sub">已提交</span>` : s === "draft" ? `<span class="badge b-draft">草稿</span>` : "";
 
-/* 评委端布局：顶部两个下拉框（组别 → 选手），下面是评分表；手机上也一眼可见 */
-const cGroup = c => c.group || "（未分组）";
-function judgeGroups(){ const used = new Set(S.contestants.map(cGroup)); return groupOrder(S.settings).filter(g => used.has(g)).concat([...used].filter(g => !groupOrder(S.settings).includes(g))); }
-const inJGroup = () => S.contestants.filter(c => cGroup(c) === S.jgroup);
-// 下一位：同组中当前选手之后、已开放且未提交的；没有就取同组的下一位
-function nextInGroup(curId){
-  const list = inJGroup(), i = list.findIndex(c => c.id === curId);
-  const after = list.slice(i + 1).concat(list.slice(0, Math.max(i, 0)));
-  return after.find(c => c.status === "open" && myStatus(c.id) !== "sub") || list[i + 1] || null;
-}
+/* 评委端：只显示总控设定的“当前评分选手”，评委看不到、也不能选择其他选手 */
 function renderJudge(full){
   const inJudges = S.settings.judges.includes(S.user.id);
   if (full || !$("#jroot")){
     $("#app").innerHTML = topbar("评委 " + S.user.id) + `
     <div class="wrap" id="jroot" style="max-width:860px">
       ${inJudges ? "" : `<div class="notice">您（评委 ${esc(S.user.id)}）不在本场评委名单中，评分不计入成绩。如有疑问请联系总控。</div>`}
-      <div class="card jpick">
-        <div class="jpick-row">
-          <label>组别<select id="jg"></select></label>
-          <label class="grow">选手<select id="jc"></select></label>
-        </div>
-        <div class="muted small" id="jprog" style="margin-top:6px"></div>
-      </div>
       <div id="jform"></div>
       <div class="card"><details class="rules"><summary>评分须知</summary><ul>${RULES.map(r => `<li>${esc(r)}</li>`).join("")}</ul></details></div>
     </div>`;
     $("#btn-logout").addEventListener("click", logout);
-    $("#jg").addEventListener("change", () => {
-      S.jgroup = $("#jg").value;
-      const list = inJGroup();
-      const pick = list.find(c => c.status === "open" && myStatus(c.id) !== "sub") || list[0];
-      S.sel = pick ? pick.id : null; formSig = ""; pickSig = "";
-      renderJudgeList(); renderJudgeForm(); window.scrollTo(0, 0);
-    });
-    $("#jc").addEventListener("change", () => { S.sel = $("#jc").value; formSig = ""; pickSig = ""; renderJudgeList(); renderJudgeForm(); });
-    formSig = ""; pickSig = "";
+    formSig = "";
   }
-  const groups = judgeGroups();
-  if (!S.jgroup || !groups.includes(S.jgroup)){
-    const first = S.contestants.find(c => c.status === "open" && myStatus(c.id) !== "sub") || S.contestants.find(c => c.status === "open") || S.contestants[0];
-    S.jgroup = first ? cGroup(first) : null;
-  }
-  const cur = S.contestants.find(c => c.id === S.sel);
-  if (!cur || cGroup(cur) !== S.jgroup){
-    const list = inJGroup();
-    const pick = list.find(c => c.status === "open" && myStatus(c.id) !== "sub") || list.find(c => c.status === "open") || list[0];
-    S.sel = pick ? pick.id : null; formSig = "";
-  } else if (myStatus(cur.id) === "sub" || cur.status === "pending"){
-    // 当前选手已提交或尚未开始时，总控一开放下一位，自动跳过去
-    const nx = inJGroup().find(c => c.status === "open" && myStatus(c.id) !== "sub");
-    if (nx && nx.id !== cur.id){ S.sel = nx.id; formSig = ""; }
-  }
-  renderJudgeList();
+  const cur = S.contestants.find(c => c.status === "open") || null;
+  const id = cur ? cur.id : null;
+  if (id !== S.sel){ S.sel = id; formSig = ""; window.scrollTo(0, 0); }
   renderJudgeForm();
   setOnline(S.online);
 }
-let pickSig = "";
-function renderJudgeList(){
-  const jg = $("#jg"), jc = $("#jc"); if (!jg || !jc) return;
-  if (!S.contestants.length){ jg.innerHTML = ""; jc.innerHTML = `<option>总控尚未添加选手</option>`; $("#jprog").textContent = ""; pickSig = ""; return; }
-  const groups = judgeGroups(), list = inJGroup();
-  const mark = c => myStatus(c.id) === "sub" ? "✓ 已提交" : c.status === "open" ? (myStatus(c.id) === "draft" ? "● 评分中（草稿）" : "● 评分中") : c.status === "closed" ? "已结束" : "未开始";
-  const sig = JSON.stringify([groups, S.jgroup, S.sel, list.map(c => [c.id, c.no, c.name, mark(c)])]);
-  const done = list.filter(c => myStatus(c.id) === "sub").length;
-  $("#jprog").textContent = `本组已提交 ${done}/${list.length}　·　全部已提交 ${S.contestants.filter(c => myStatus(c.id) === "sub").length}/${S.contestants.length}`;
-  if (sig === pickSig) return;
-  // 评委正在操作下拉框时不重建，避免手机上的选择框被关掉
-  if (document.activeElement === jg || document.activeElement === jc) return;
-  pickSig = sig;
-  jg.innerHTML = groups.map(g => `<option value="${esc(g)}" ${g === S.jgroup ? "selected" : ""}>${esc(g)}</option>`).join("");
-  jc.innerHTML = list.map(c => `<option value="${esc(c.id)}" ${c.id === S.sel ? "selected" : ""}>${esc(c.no)}${c.name ? " " + esc(c.name) : ""}　${mark(c)}</option>`).join("");
-}
+function renderJudgeList(){ /* 评委端不再显示选手列表 */ }
 function renderJudgeForm(){
   const box = $("#jform"); if (!box) return;
   const c = S.contestants.find(x => x.id === S.sel);
-  if (!c){ box.innerHTML = `<div class="card muted">请等待总控添加选手并开放评分。</div>`; formSig = ""; return; }
+  if (!c){ if (formSig !== "none"){ box.innerHTML = `<div class="card" style="text-align:center;padding:40px 18px"><div style="font-size:18px;font-weight:600">请等待总控开放下一位选手</div><div class="muted small" style="margin-top:6px">总控开放后，这里会自动显示选手和评分表。</div></div>`; formSig = "none"; } return; }
   const rec = myRec(c.id);
   const submitted = !!rec?.submitted;
   const editable = c.status === "open" && !submitted;
@@ -618,7 +570,7 @@ function renderJudgeForm(){
   if (!draft[c.id] || submitted) draft[c.id] = Object.assign({}, rec?.s || {});
   const d = draft[c.id];
   let notice = "";
-  if (submitted) notice = `<div class="notice ok">您已提交该选手的评分，分数已锁定。如需更正，请联系总控退回。</div>`;
+  if (submitted) notice = `<div class="notice ok">您已提交该选手的评分，分数已锁定。请等待总控开放下一位选手。如需更正，请联系总控退回。</div>`;
   else if (c.status === "pending") notice = `<div class="notice">该选手尚未开始，总控开放后即可评分。</div>`;
   else if (c.status === "closed") notice = `<div class="notice">该选手评分已结束${rec ? "，您的草稿未提交，不计入成绩" : ""}。如有问题请联系总控。</div>`;
   box.innerHTML = `
@@ -697,10 +649,7 @@ async function submitScore(c){
     await Store.put(`scores/${S.user.id}/${c.id}`, rec);
     S.scores[c.id] = rec; formSig = "";
     toast("已提交");
-    // 完成后跳到同组的下一位选手
-    const next = nextInGroup(c.id);
-    if (next) S.sel = next.id;
-    pickSig = ""; renderJudgeList(); renderJudgeForm(); window.scrollTo(0, 0);
+    renderJudgeForm(); window.scrollTo(0, 0);
   } catch(e){ toast("提交失败：" + e.message + "，请重试", true); }
 }
 
@@ -755,7 +704,7 @@ function viewRun(v){
   <div class="kpis">
     <div class="kpi"><div class="v">${total}</div><div class="l">选手</div></div>
     <div class="kpi"><div class="v">${J}</div><div class="l">本场评委</div></div>
-    <div class="kpi"><div class="v">${openN}</div><div class="l">评分中</div></div>
+    <div class="kpi"><div class="v" style="color:var(--ok)">${openNow ? esc(openNow.no) : "—"}</div><div class="l">当前评分选手</div></div>
     <div class="kpi"><div class="v">${done}/${total}</div><div class="l">全部评委已提交</div></div>
     <div class="kpi"><div class="v">${fmtTime(st.minSec)}–${fmtTime(st.maxSec)}</div><div class="l">演讲时间（宽限 ${st.graceSec} 秒）</div></div>
   </div>
@@ -764,38 +713,40 @@ function viewRun(v){
       <h2 style="margin:0">选手与赛程</h2>
       <div class="row">
         ${groupSelect()}
-        <button class="small" id="b-closeall">${S.groupFilter ? "本组" : "全部"}结束评分</button>
         <button class="small primary" id="b-add">＋ 添加选手</button>
         <button class="small" id="b-bulk">批量导入</button>
       </div>
     </div>
-    <p class="muted small" style="margin:0 0 8px">点“开放”后评委才能为该选手打分；“结束”后评委不能再提交。实际用时（计时员记录）输入格式如 2:45，系统自动计算时间扣分：${esc(timeRuleText(st))}。“其他罚分”用于组委会认定的其他扣分。</p>
+    <div class="curpick">
+      <label for="cursel"><b>当前评分选手</b></label>
+      <select id="cursel">
+        <option value="">（无，全部关闭）</option>
+        ${S.contestants.filter(inGroup).map(c => `<option value="${esc(c.id)}" ${openNow && openNow.id === c.id ? "selected" : ""}>${esc(c.no)}${c.name ? " " + esc(c.name) : ""}　（已提交 ${submittedCount(c.id)}/${J}）</option>`).join("")}
+      </select>
+      <span class="muted small">选中的选手开放评分，其他选手一律关闭；评委只能看到并评分这一位。</span>
+    </div>
+    <p class="muted small" style="margin:0 0 8px">实际用时（计时员记录）输入格式如 2:45，系统自动计算时间扣分：${esc(timeRuleText(st))}。“其他罚分”用于组委会认定的其他扣分。</p>
     <div class="tscroll"><table>
-      <tr><th>顺序</th><th>抽签号</th><th>姓名</th><th>组别</th><th>学校</th><th>题目</th><th class="c">状态</th><th class="c">已提交</th><th class="c">实际用时</th><th class="c">时间扣分</th><th class="c">其他罚分</th><th class="noprint"></th></tr>
+      <tr><th>顺序</th><th>抽签号</th><th>姓名</th><th>组别</th><th>学校</th><th>题目</th><th class="c">已提交</th><th class="c">实际用时</th><th class="c">时间扣分</th><th class="c">其他罚分</th><th class="noprint"></th></tr>
       ${S.contestants.map((c, i) => {
         if (!inGroup(c)) return "";
         const n = submittedCount(c.id), ded = timeDeduction(c.durationSec, st);
-        return `<tr data-cid="${esc(c.id)}">
+        return `<tr data-cid="${esc(c.id)}" class="${openNow && openNow.id === c.id ? "curow" : ""}">
           <td class="c">${i + 1}</td><td>${esc(c.no)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.group || "")}</td><td class="small">${esc(c.school || "")}</td><td class="small">${esc(c.topic || "")}</td>
-          <td class="c">${statusBadge(c.status)}<br>
-            ${c.status === "open" ? `<button class="small" data-a="close">结束</button>`
-              : `<button class="small ${c.status === "closed" ? "ghost" : ""}" data-a="open" ${openNow ? `disabled title="请先结束 ${esc((openNow.no + " " + (openNow.name || "")).trim())} 的评分"` : ""}>${c.status === "closed" ? "重开" : "开放"}</button>`}</td>
           <td class="c">${n}/${J}</td>
           <td class="c"><input class="timein" data-a="time" value="${fmtTime(c.durationSec)}" placeholder="m:ss"></td>
           <td class="c">${c.durationSec == null ? "—" : ded ? `<b style="color:var(--red)">−${ded}</b>` : "0"}</td>
           <td class="c"><input class="timein" data-a="pen" value="${c.penalty ? fmtNum(c.penalty) : ""}" placeholder="0" title="${esc(c.penaltyNote || "")}" style="width:60px"></td>
           <td class="noprint" style="white-space:nowrap">
             <button class="small" data-a="up" ${i === 0 ? "disabled" : ""}>↑</button><button class="small" data-a="down" ${i === S.contestants.length - 1 ? "disabled" : ""}>↓</button>
-            <button class="small" data-a="edit">编辑</button><button class="small danger" data-a="del">删除</button></td>
-        </tr>`; }).join("") || `<tr><td colspan="12" class="muted">还没有选手，请点击“添加选手”或“批量导入”。</td></tr>`}
+            <button class="small" data-a="edit">编辑</button></td>
+        </tr>`; }).join("") || `<tr><td colspan="11" class="muted">还没有选手，请点击“添加选手”或“批量导入”。</td></tr>`}
     </table></div>
   </div>`;
   $("#b-add").addEventListener("click", () => editContestant(null));
   $("#b-bulk").addEventListener("click", bulkImport);
   bindGroupSelect();
-  // “全部/本组开放评分”按钮已隐藏：选手需逐个开放
-  $("#b-openall") && $("#b-openall").addEventListener("click", async () => { if (await confirmBox("全部开放评分", "所有“未开始”的选手都将开放评分（已结束的不变）。", "开放")) act(() => Promise.all(S.contestants.filter(c => inGroup(c) && c.status !== "open" && c.status !== "closed").map(c => Store.put(`contestants/${c.id}/status`, "open"))), "已全部开放"); });
-  $("#b-closeall").addEventListener("click", async () => { if (await confirmBox("全部结束评分", "所有“评分中”的选手都将结束评分，未提交的评委将不能再提交。", "结束")) act(() => Promise.all(S.contestants.filter(c => inGroup(c) && c.status === "open").map(c => Store.put(`contestants/${c.id}/status`, "closed"))), "已全部结束"); });
+  $("#cursel").addEventListener("change", e => setCurrent(e.target.value, e.target));
   v.querySelectorAll("tr[data-cid]").forEach(tr => {
     const cid = tr.dataset.cid, c = S.contestants.find(x => x.id === cid);
     tr.querySelectorAll("[data-a]").forEach(el => {
@@ -819,17 +770,7 @@ function viewRun(v){
         return;
       }
       el.addEventListener("click", async () => {
-        if (a === "open"){
-          // 以数据库最新状态为准，防止两台设备同时开放
-          const cur = normContestants(await Store.get("contestants")).find(x => x.status === "open" && x.id !== cid);
-          if (cur){ toast(`请先结束 ${(cur.no + " " + (cur.name || "")).trim()} 的评分，再开放下一位`, true); await pull(); S.lastSig = ""; renderAdmin(false, true); return; }
-          act(() => Store.put(`contestants/${cid}/status`, "open"), `${c.no} ${c.name} 已开放评分`);
-        }
-        else if (a === "close"){
-          const n = submittedCount(cid), J = S.settings.judges.length;
-          if (n < J && !(await confirmBox("结束评分", `只有 ${n}/${J} 位评委提交了 ${esc(c.name)} 的评分。结束后其余评委不能再提交，确定结束吗？`, "结束评分"))) return;
-          act(() => Store.put(`contestants/${cid}/status`, "closed"), `${c.name} 评分已结束`);
-        }
+        if (false){}
         else if (a === "edit") editContestant(c);
         else if (a === "del"){
           if (await confirmBox("删除选手", `确定删除 <b>${esc(c.no)} ${esc(c.name)}</b> 吗？该选手的所有评分也将一并删除，无法恢复。`, "删除", true))
@@ -842,6 +783,24 @@ function viewRun(v){
       });
     });
   });
+}
+/* 设定当前评分选手：选中的开放，其余“评分中”的一律关闭（同一时间只有一位选手可评分） */
+async function setCurrent(cid, sel){
+  sel.blur();
+  const latest = normContestants(await Store.get("contestants"));
+  const prev = latest.filter(x => x.status === "open" && x.id !== cid);
+  const J = S.settings.judges.length;
+  for (const p of prev){
+    const n = submittedCount(p.id);
+    if (n < J && !(await confirmBox("切换当前选手", `${esc(p.no)} ${esc(p.name || "")} 只有 ${n}/${J} 位评委提交了评分。切换后该选手的评分关闭，其余评委不能再提交。确定切换吗？`, "确定切换"))){
+      sel.value = prev[0] ? prev[0].id : ""; return;
+    }
+  }
+  const nc = latest.find(x => x.id === cid);
+  act(async () => {
+    await Promise.all(prev.map(p => Store.put(`contestants/${p.id}/status`, "closed")));
+    if (cid) await Store.put(`contestants/${cid}/status`, "open");
+  }, cid ? `当前选手：${(nc.no + " " + (nc.name || "")).trim()}，已开放评分` : "已关闭全部评分");
 }
 async function editContestant(c){
   const val = await modal(c ? "编辑选手" : "添加选手", `
@@ -909,7 +868,7 @@ async function scoreDetail(jid, cid){
   const a = await modal("评分明细", body, btns);
   if (a === "unlock"){
     const other = S.contestants.find(x => x.status === "open" && x.id !== cid);
-    if (other && c.status !== "open"){ toast(`退回需要重新开放该选手，请先结束 ${(other.no + " " + (other.name || "")).trim()} 的评分`, true); return; }
+    if (other && c.status !== "open"){ toast(`退回需要把该选手设为当前选手：请先在“赛程与选手”中把当前选手切换为 ${(c.no + " " + (c.name || "")).trim()}`, true); return; }
     act(async () => { await Store.put(`scores/${jid}/${cid}/submitted`, false); if (c.status !== "open") await Store.put(`contestants/${cid}/status`, "open"); }, `已退回评委 ${jid} 修改（该选手已重新开放）`);
   } else if (a === "del"){
     if (await confirmBox("删除评分", `确定删除评委 ${jid} 对 ${esc(c.name)} 的评分吗？`, "删除", true)) act(() => Store.del(`scores/${jid}/${cid}`), "已删除");
