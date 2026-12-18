@@ -739,7 +739,7 @@ function viewRun(v){
           <td class="c"><input class="timein" data-a="pen" value="${c.penalty ? fmtNum(c.penalty) : ""}" placeholder="0" title="${esc(c.penaltyNote || "")}" style="width:60px"></td>
           <td class="noprint" style="white-space:nowrap">
             <button class="small" data-a="up" ${i === 0 ? "disabled" : ""}>↑</button><button class="small" data-a="down" ${i === S.contestants.length - 1 ? "disabled" : ""}>↓</button>
-            <button class="small" data-a="edit">编辑</button><button class="small danger" data-a="del">删除</button></td>
+            <button class="small" data-a="edit">编辑</button></td>
         </tr>`; }).join("") || `<tr><td colspan="11" class="muted">还没有选手，请点击“添加选手”或“批量导入”。</td></tr>`}
     </table></div>
   </div>`;
