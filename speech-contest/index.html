@@ -809,7 +809,7 @@ async function editContestant(c){
     </div><datalist id="glist">${groupOrder(S.settings).concat(groupsList()).filter((g, i, a) => a.indexOf(g) === i).map(g => `<option>${esc(g)}</option>`).join("")}</datalist>`,
     [{label:"取消", value:null}, {label:"保存", cls:"primary", value: m => {
       const o = {no: m.querySelector("#e-no").value.trim(), name: m.querySelector("#e-name").value.trim(), group: matchGroup(m.querySelector("#e-group").value), school: m.querySelector("#e-school").value.trim(), topic: m.querySelector("#e-topic").value.trim(), penaltyNote: m.querySelector("#e-pnote").value.trim()};
-      if (!o.name){ toast("请填写姓名", true); return undefined; }
+      if (!o.name && !o.no){ toast("请至少填写抽签号或姓名", true); return undefined; }
       if (!o.no) o.no = String(S.contestants.length + 1);
       return o; }}]);
   if (!val) return;
@@ -826,10 +826,11 @@ async function bulkImport(){
     [{label:"取消", value:null}, {label:"导入", cls:"primary", value: m => m.querySelector("#bulk").value}]);
   if (!text) return;
   const rows = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.split(/\t|,|，/).map(x => x.trim()));
-  const list = rows.filter(r => r.length >= 2 && r[1] && !/^姓名$/.test(r[1]));
+  // 姓名可以留空（只有抽签号和组别），比赛时再补；标题行自动跳过
+  const list = rows.filter(r => (r[0] || r[1]) && !/^(抽签号|编号|序号)$/.test(r[0]) && !/^姓名$/.test(r[1] || ""));
   if (!list.length){ toast("没有识别到有效的行", true); return; }
   let ord = nextOrder();
-  act(() => Promise.all(list.map(r => Store.put("contestants/" + newId(), {no:r[0], name:r[1], group:matchGroup(r[2]), school:r[3] || "", topic:r.slice(4).join("，") || "", status:"pending", order: ord++}))), `已导入 ${list.length} 位选手`);
+  act(() => Promise.all(list.map(r => Store.put("contestants/" + newId(), {no:r[0] || "", name:r[1] || "", group:matchGroup(r[2]), school:r[3] || "", topic:r.slice(4).join("，") || "", status:"pending", order: ord++}))), `已导入 ${list.length} 位选手`);
 }
 
 /* ---- 评分进度（总控可见所有评委分数） ---- */
