@@ -709,7 +709,7 @@ async function submitScore(c){
    ==================================================================== */
 const TABS = [["run","赛程与选手"],["progress","评分进度"],["table","得分总表"],["result","比赛结果"],["settings","系统设置"]];
 function adminBusy(){ const a = document.activeElement; return a && $("#aview") && $("#aview").contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); }
-function renderAdmin(full){
+function renderAdmin(full, force){
   if (full || !$("#aview")){
     $("#app").innerHTML = topbar("总控 admin") + `<div class="wrap"><div class="tabs" id="tabs"></div><div id="aview"></div></div>`;
     $("#btn-logout").addEventListener("click", logout);
@@ -717,12 +717,12 @@ function renderAdmin(full){
   }
   if (!$("#tabs").children.length){
     $("#tabs").innerHTML = TABS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join("");
-    $("#tabs").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.tab = b.dataset.t; S.lastSig = ""; renderAdmin(false); }));
+    $("#tabs").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.tab = b.dataset.t; S.lastSig = ""; renderAdmin(false, true); }));
   }
   $("#tabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === S.tab));
   const sig = S.tab + "|" + JSON.stringify([S.settings, S.contestants, S.scores, Object.keys(S.passwords)]) + "|" + S.groupFilter;
   if (!full && sig === S.lastSig) return;
-  if (!full && adminBusy()) return;    // 正在输入时不打断
+  if (!full && !force && adminBusy()) return;    // 正在输入时不打断（主动切换组别/标签时除外）
   if (document.querySelector(".mask")) return;
   S.lastSig = sig;
   const v = $("#aview");
@@ -742,7 +742,7 @@ function groupSelect(){
   if (gs.length < 2) return "";
   return `<select id="gsel"><option value="">全部组别</option>${gs.map(g => `<option ${S.groupFilter === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>`;
 }
-function bindGroupSelect(){ const g = $("#gsel"); if (g) g.addEventListener("change", () => { S.groupFilter = g.value; S.lastSig = ""; renderAdmin(false); }); }
+function bindGroupSelect(){ const g = $("#gsel"); if (g) g.addEventListener("change", () => { S.groupFilter = g.value; S.lastSig = ""; g.blur(); renderAdmin(false, true); }); }
 
 /* ---- 赛程与选手 ---- */
 function viewRun(v){
@@ -889,6 +889,7 @@ function viewProgress(v){
     </table></div>
   </div>`;
   v.querySelectorAll(".cell").forEach(el => el.addEventListener("click", () => scoreDetail(el.dataset.j, el.dataset.c)));
+  bindGroupSelect();
 }
 async function scoreDetail(jid, cid){
   const c = S.contestants.find(x => x.id === cid), r = S.scores?.[jid]?.[cid];
