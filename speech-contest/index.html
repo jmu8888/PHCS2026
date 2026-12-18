@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>演讲比赛评分系统 · 费城中文学校联合会</title>
+<style>
+:root{
+  --red:#b3261e; --red-d:#8c1d17; --gold:#c99a2e; --ink:#1f2328; --muted:#6b7280;
+  --line:#e5e7eb; --bg:#f6f4f0; --card:#fff; --ok:#15803d; --warn:#b45309; --blue:#1d4ed8;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Helvetica Neue",Arial,sans-serif;
+  background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);
+  padding:7px 14px;border-radius:8px}
+button:hover{border-color:#c7c9cd}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button.primary:hover{background:var(--red-d)}
+button.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+button.small{padding:3px 9px;font-size:13px}
+button.danger{color:var(--red);border-color:#f0c4c0}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:inherit;border:1px solid #d1d5db;border-radius:8px;padding:7px 10px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #f3c6c2;border-color:var(--red)}
+textarea{width:100%;min-height:110px}
+h1,h2,h3{margin:0}
+.topbar{background:linear-gradient(90deg,var(--red-d),var(--red));color:#fff;padding:10px 18px;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:10}
+.topbar h1{font-size:18px;font-weight:600;letter-spacing:.5px}
+.topbar .sub{opacity:.85;font-size:13px}
+.topbar .sp{flex:1}
+.topbar button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4ade80;margin-right:6px;vertical-align:middle}
+.dot.off{background:#fbbf24}
+.wrap{max-width:1280px;margin:0 auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:10px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.b-open{background:#ecfdf5;color:var(--ok);border-color:#a7f3d0}
+.b-closed{background:#f3f4f6;color:#4b5563}
+.b-pending{background:#fff7ed;color:var(--warn);border-color:#fed7aa}
+.b-sub{background:#eff6ff;color:var(--blue);border-color:#bfdbfe}
+.b-draft{background:#fefce8;color:#a16207;border-color:#fde68a}
+
+/* login */
+.login{max-width:400px;margin:8vh auto;padding:0 16px}
+.login .card{padding:26px}
+.login h1{font-size:22px;text-align:center;color:var(--red-d)}
+.login .org{text-align:center;color:var(--muted);margin:4px 0 20px}
+.login label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+.login input,.login select{width:100%}
+.login button{width:100%;margin-top:18px;padding:10px}
+.err{color:var(--red);font-size:13px;min-height:20px;margin-top:8px}
+.mode-note{font-size:12px;text-align:center;margin-top:14px;color:var(--muted)}
+
+/* judge */
+.jlayout{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}
+.clist{display:flex;flex-direction:column;gap:8px}
+.citem{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer;text-align:left;width:100%}
+.citem.sel{border-color:var(--red);box-shadow:0 0 0 2px #f8d7d4}
+.citem .nm{font-weight:600}
+.citem .meta{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+.ctitle{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.ctitle .no{font-size:13px;color:#fff;background:var(--red);border-radius:6px;padding:1px 8px}
+.ctitle h2{font-size:20px;margin:0}
+.item{border-top:1px solid var(--line);padding:12px 0}
+.item:first-of-type{border-top:none}
+.item .hd{display:flex;align-items:baseline;gap:8px}
+.item .hd b{font-size:15px}
+.item .hd .mx{color:var(--muted);font-size:13px}
+.item .desc{font-size:13px;color:var(--muted);margin:2px 0 8px}
+.item .ctl{display:flex;align-items:center;gap:12px}
+.item input[type=range]{flex:1;accent-color:var(--red);height:28px}
+.item input[type=number]{width:86px;text-align:center;font-size:17px;font-weight:600}
+.item input.bad{border-color:var(--red);background:#fff1f0}
+.totalbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-top:2px solid var(--ink);padding-top:14px;margin-top:6px}
+.totalbar .tot{font-size:30px;font-weight:700;color:var(--red-d)}
+.totalbar .sp{flex:1}
+.notice{background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:14px}
+.notice.ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.notice.info{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
+details.rules summary{cursor:pointer;font-weight:600}
+details.rules ul{margin:8px 0 0;padding-left:20px;font-size:13px;color:#374151}
+
+/* admin */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
+.tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:10px 14px;color:var(--muted)}
+.tabs button.on{color:var(--red-d);border-bottom-color:var(--red);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:middle}
+th{background:#faf9f7;font-weight:600;font-size:13px;color:#374151;white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.c,th.c{text-align:center}
+.tscroll{overflow-x:auto}
+.drop{text-decoration:line-through;color:#9ca3af}
+.cell{cursor:pointer;border-radius:6px;padding:2px 6px;display:inline-block;min-width:48px;text-align:center}
+.cell.sub{background:#eff6ff;color:var(--blue)}
+.cell.draft{background:#fefce8;color:#a16207}
+.cell.none{color:#c0c4cc}
+.final{font-weight:700;color:var(--red-d);font-size:15px}
+.rank{font-weight:700}
+.award{font-weight:600}
+.aw1{color:#b45309}.aw2{color:#475569}.aw3{color:#9a3412}
+.timein{width:78px;text-align:center}
+.kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:130px}
+.kpi .v{font-size:22px;font-weight:700}
+.kpi .l{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form-grid{display:grid;grid-template-columns:140px 1fr;gap:10px 12px;align-items:center}
+.jchk{display:inline-flex;align-items:center;gap:4px;margin:0 10px 6px 0}
+.result-group{margin-bottom:22px}
+.result-group h3{font-size:17px;margin:0 0 8px;color:var(--red-d)}
+.print-head{display:none}
+
+/* modal + toast */
+.mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal{background:#fff;border-radius:14px;max-width:560px;width:100%;padding:20px 22px;max-height:88vh;overflow:auto}
+.modal h3{font-size:17px;margin-bottom:10px}
+.modal .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 18px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+#toast.show{opacity:.95}
+#toast.err{background:var(--red)}
+
+@media (max-width:820px){
+  .jlayout{grid-template-columns:1fr}
+  .grid2{grid-template-columns:1fr}
+  .wrap{padding:12px}
+  .form-grid{grid-template-columns:1fr}
+}
+@media print{
+  body{background:#fff;font-size:12px}
+  .topbar,.tabs,.noprint,button{display:none!important}
+  .card{border:none;padding:0}
+  .wrap{max-width:none;padding:0}
+  .print-head{display:block;text-align:center;margin-bottom:12px}
+  .print-head h2{font-size:20px}
+  th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<script>
+/* ==========================================================================
+   演讲比赛评委评分系统  ·  费城中文学校联合会 PHCS 2026
+   单文件 HTML，无需服务器。
+
+   数据存储：
+   - 填写 CONFIG.DB_URL（Firebase 实时数据库地址）后，所有评委设备实时同步（正式比赛用）。
+   - 留空则为“单机模式”，数据只保存在当前浏览器里（用于试用、演示）。
+   - 也可以在网址后加 ?db=https://xxxx.firebaseio.com 临时指定数据库，浏览器会记住。
+   详见同目录 README.md。
+   ========================================================================== */
+const CONFIG = {
+  DB_URL: "",                 // 例：https://phcs2026-default-rtdb.firebaseio.com
+  DB_ROOT: "speech2026",      // 数据库中的根节点名，换一届比赛可改名
+  SALT: "PHCS2026-speech",
+  JUDGES: ["101","102","103","104","105","106","107","108","109","110"],
+  // 默认密码的 SHA-256 摘要（明文不保存在网页里）。总控登录后可在“系统设置”中修改任何账号的密码。
+  DEFAULT_HASH: {
+      "101": "ef7395fca4c410a1256ae447f3e5c9c4429fec1665045b923b7b348f45f087f1",
+      "102": "fcfb9de18fd3aeeef90234b2ca92880940e3ce773663ff8bdaacd7438f410775",
+      "103": "1a2ba86ef6275289c1b51835a0eb9f77f4c2e9373ac45721af9eff7eed36553a",
+      "104": "d84a95962382778a3bf018074462473f1213c128e08084af8f3fa5365189c4e8",
+      "105": "87ee524cf1fa6ee1d52fd350e2c0c2c82bb3d4419149da70eee5c5622147d331",
+      "106": "33301e1799caf0f4650f2190ea3250f9e68ab0532dbb57fa71f6434fb3bbd5da",
+      "107": "05c0a73afe5ac41804480ce7c9d9b76742b7a21b3e84cd5e3f68a8911de417ce",
+      "108": "ad848b5a0a2498559a8a3ec0ac614544cd71c838c21b7ae5f90f6cf16c13d220",
+      "109": "887487d24cc9687d4f64017a95b975584cf0193781d34ae1d9c6387f4febb0be",
+      "110": "99e4fc49e9e927a23cbc0d2039fde338e3f6031f412a332fb597bf7a5bd0ddd3",
+      "admin": "69276675ece0c193abd37a84926b961ff0799c71fb620208a22c3447dd061614"
+  }
+};
+
+const ITEMS = [
+  {key:"content",   name:"主题与内容",   max:30, desc:"紧扣主题，观点明确；内容充实，事例贴切，有独立思考，避免空泛说教"},
+  {key:"structure", name:"结构与逻辑",   max:20, desc:"开头吸引人，层次清楚，论证连贯；结尾有力，能呼应主题"},
+  {key:"language",  name:"语言与表达",   max:20, desc:"用词准确、生动易懂；吐字清晰，语速、音量、停顿和语气运用恰当"},
+  {key:"appeal",    name:"感染力与交流", max:15, desc:"情感真挚，表达自然；有目光交流，能引发听众关注与共鸣"},
+  {key:"manner",    name:"仪态与台风",   max:10, desc:"仪表得体，举止大方；手势、站姿与内容协调，临场表现从容"},
+  {key:"time",      name:"时间控制",     max:5,  desc:"在规定时间内完成，节奏合理，收尾完整（超时/不足时间的扣分由总控按计时统一执行）"}
+];
+const TIME_KEY = "time";
+const RULES = [
+  "评选重点是“讲得有内容、有条理、能打动人”，避免把演讲比赛评成单纯的朗诵或表演比赛。",
+  "不因服装昂贵、个人知名度或现场掌声多少加分。",
+  "除非比赛明确要求，否则不强制脱稿；不因口音本身扣分，以清晰易懂为准。",
+  "引用应注明来源；涉嫌抄袭由组委会核实后处理，评委不凭印象直接认定，照常评分并可向总控反映。",
+  "各评委独立评分，互不可见；提交后不能自行修改，如需更正请联系总控退回。",
+  "时间规则：超出允许范围后每满规定秒数扣 1 分，由总控根据计时统一扣在“时间控制”项上，评委无需自行扣除。"
+];
+const DEFAULT_SETTINGS = {
+  title: "演讲比赛",
+  timeLimitSec: 300,   // 规定时间 5 分钟
+  toleranceSec: 30,    // 允许上下浮动 30 秒
+  stepSec: 30,         // 每满 30 秒扣 1 分
+  maxDeduct: 5,        // 时间项最多扣 5 分
+  underTimeDeduct: true, // 不足时间（低于下限）同样扣分
+  trimMin: 5,          // 有效评委 ≥5 人时去掉一个最高分、一个最低分
+  judges: CONFIG.JUDGES.slice(),
+  awards: "一等奖:1\n二等奖:2\n三等奖:3",
+  restAward: "优秀奖"
+};
+
+/* ---------------- SHA-256（纯 JS，避免 http/本地文件下无法使用 crypto.subtle） ---------------- */
+const SHA_K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256(str){
+  const bytes = new TextEncoder().encode(str);
+  const l = bytes.length, total = ((l + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(total); m.set(bytes); m[l] = 0x80;
+  const dv = new DataView(m.buffer);
+  dv.setUint32(total - 4, (l * 8) >>> 0); dv.setUint32(total - 8, Math.floor(l * 8 / 4294967296));
+  const W = new Uint32Array(64);
+  let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const rot = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let i = 0; i < total; i += 64){
+    for (let t = 0; t < 16; t++) W[t] = dv.getUint32(i + t * 4);
+    for (let t = 16; t < 64; t++){
+      const s0 = rot(W[t-15],7) ^ rot(W[t-15],18) ^ (W[t-15] >>> 3);
+      const s1 = rot(W[t-2],17) ^ rot(W[t-2],19) ^ (W[t-2] >>> 10);
+      W[t] = (W[t-16] + s0 + W[t-7] + s1) | 0;
+    }
+    let [a,b,c,d,e,f,g,h] = H;
+    for (let t = 0; t < 64; t++){
+      const t1 = (h + (rot(e,6) ^ rot(e,11) ^ rot(e,25)) + ((e & f) ^ (~e & g)) + SHA_K[t] + W[t]) | 0;
+      const t2 = ((rot(a,2) ^ rot(a,13) ^ rot(a,22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H = [H[0]+a, H[1]+b, H[2]+c, H[3]+d, H[4]+e, H[5]+f, H[6]+g, H[7]+h].map(x => x | 0);
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, "0")).join("");
+}
+const pwHash = (id, pw) => sha256(`${CONFIG.SALT}|${id}|${pw}`);
+
+/* ---------------- 存储层：Firebase REST 或 本机 localStorage ---------------- */
+(function captureDbParam(){
+  const q = new URLSearchParams(location.search).get("db");
+  if (q !== null){
+    if (q) localStorage.setItem("phcs_db_url", q.trim()); else localStorage.removeItem("phcs_db_url");
+  }
+})();
+function dbUrl(){ return (localStorage.getItem("phcs_db_url") || CONFIG.DB_URL || "").trim().replace(/\/+$/, ""); }
+const LKEY = "phcs_local_db_" + CONFIG.DB_ROOT;
+const clone = o => o == null ? null : JSON.parse(JSON.stringify(o));
+function localAll(){ try { return JSON.parse(localStorage.getItem(LKEY)) || {}; } catch(e){ return {}; } }
+const Store = {
+  remote(){ return !!dbUrl(); },
+  url(p){ return dbUrl() + "/" + CONFIG.DB_ROOT + (p ? "/" + p : "") + ".json"; },
+  async req(method, p, body){
+    const opt = {method, cache:"no-store"};
+    if (body !== undefined){ opt.body = JSON.stringify(body); opt.headers = {"Content-Type":"application/json"}; }
+    const r = await fetch(this.url(p), opt);
+    if (!r.ok) throw new Error("数据库请求失败 HTTP " + r.status);
+    return r.json();
+  },
+  async get(p){
+    if (this.remote()) return this.req("GET", p);
+    let o = localAll();
+    for (const k of (p ? p.split("/") : [])){ if (o == null || typeof o !== "object") return null; o = o[k]; }
+    return o === undefined ? null : clone(o);
+  },
+  async put(p, v){
+    if (this.remote()) return this.req("PUT", p, v);
+    if (!p){ localStorage.setItem(LKEY, JSON.stringify(v || {})); return v; }
+    const all = localAll(), ks = p.split("/"); let o = all;
+    for (let i = 0; i < ks.length - 1; i++){ if (!o[ks[i]] || typeof o[ks[i]] !== "object") o[ks[i]] = {}; o = o[ks[i]]; }
+    if (v === null || v === undefined) delete o[ks[ks.length-1]]; else o[ks[ks.length-1]] = clone(v);
+    localStorage.setItem(LKEY, JSON.stringify(all)); return v;
+  },
+  async del(p){ if (this.remote()) return this.req("DELETE", p); return this.put(p, null); }
+};
+
+/* ---------------- 工具 ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
+const f2 = x => (x == null || isNaN(x)) ? "—" : r2(x).toFixed(2);
+const fmtNum = x => (x == null || x === "") ? "" : (Number.isInteger(+x) ? String(+x) : String(+x));
+function fmtTime(sec){ if (sec == null || sec === "") return ""; sec = Math.round(+sec); return Math.floor(sec/60) + ":" + String(sec%60).padStart(2,"0"); }
+function parseTime(s){
+  s = String(s || "").trim().replace("：", ":");
+  if (!s) return null;
+  if (/^\d+:\d{1,2}$/.test(s)){ const [m, x] = s.split(":").map(Number); return x < 60 ? m*60 + x : NaN; }
+  if (/^\d+(\.\d+)?$/.test(s)) return Math.round(+s);
+  return NaN;
+}
+let toastTimer;
+function toast(msg, isErr){
+  const t = $("#toast"); t.textContent = msg; t.className = "show" + (isErr ? " err" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "", 2600);
+}
+function modal(title, bodyHtml, buttons){
+  return new Promise(resolve => {
+    const mask = document.createElement("div"); mask.className = "mask";
+    mask.innerHTML = `<div class="modal"><h3>${esc(title)}</h3><div class="mbody">${bodyHtml}</div><div class="btns"></div></div>`;
+    const btns = mask.querySelector(".btns");
+    (buttons || [{label:"确定", value:true, cls:"primary"}]).forEach(b => {
+      const el = document.createElement("button"); el.textContent = b.label; if (b.cls) el.className = b.cls;
+      el.addEventListener("click", () => { const v = typeof b.value === "function" ? b.value(mask) : b.value; if (v === undefined) return; mask.remove(); resolve(v); });
+      btns.appendChild(el);
+    });
+    document.body.appendChild(mask);
+    const first = mask.querySelector("input,textarea,select"); if (first) first.focus();
+  });
+}
+const confirmBox = (title, html, okLabel, danger) => modal(title, html, [{label:"取消", value:false}, {label:okLabel || "确定", value:true, cls: danger ? "primary" : "primary"}]);
+
+/* ---------------- 计分 ---------------- */
+function settingsOf(raw){ return Object.assign({}, DEFAULT_SETTINGS, raw || {}); }
+function itemTotal(s){ return ITEMS.reduce((a, it) => a + (+s?.[it.key] || 0), 0); }
+function timeDeduction(sec, st){
+  if (sec == null || sec === "" || isNaN(sec)) return 0;
+  const hi = st.timeLimitSec + st.toleranceSec, lo = st.timeLimitSec - st.toleranceSec;
+  let d = 0;
+  if (sec > hi) d = Math.floor((sec - hi) / st.stepSec);
+  else if (st.underTimeDeduct && sec < lo) d = Math.floor((lo - sec) / st.stepSec);
+  return Math.min(d, st.maxDeduct);
+}
+/* 计算一名选手的成绩
+   - 只统计“已提交”且属于本场评委名单的评分
+   - 有效评委 ≥ trimMin(5) 人：去掉一个最高总分和一个最低总分，其余取平均
+   - 各项平均分也只按保留的评委计算（与总分平均一致）
+   - 时间扣分从“时间控制”项平均分中扣除，最多扣到 0（即时间项最多扣 5 分） */
+function computeContestant(c, scoresAll, st){
+  const recs = [];
+  for (const jid of st.judges){
+    const r = scoresAll?.[jid]?.[c.id];
+    if (r && r.submitted) recs.push({jid, s:r.s || {}, total: itemTotal(r.s)});
+  }
+  const n = recs.length;
+  const res = {n, recs, trimmed:false, dropHi:null, dropLo:null, itemAvg:null, avgTotal:null, ded:0, effDed:0, final:null};
+  if (!n) return res;
+  let kept = recs.slice();
+  if (n >= st.trimMin){
+    const sorted = recs.slice().sort((a, b) => a.total - b.total);
+    res.dropLo = sorted[0].jid; res.dropHi = sorted[sorted.length - 1].jid;
+    kept = recs.filter(r => r.jid !== res.dropLo && r.jid !== res.dropHi);
+    res.trimmed = true;
+  }
+  res.itemAvg = {};
+  for (const it of ITEMS) res.itemAvg[it.key] = kept.reduce((a, r) => a + (+r.s[it.key] || 0), 0) / kept.length;
+  res.avgTotal = kept.reduce((a, r) => a + r.total, 0) / kept.length;
+  res.ded = timeDeduction(c.durationSec, st);
+  res.effDed = Math.min(res.ded, res.itemAvg[TIME_KEY]);
+  res.final = r2(res.avgTotal - res.effDed);
+  return res;
+}
+function parseAwards(st){
+  const list = [];
+  String(st.awards || "").split(/\n|,|，/).forEach(line => {
+    const m = line.trim().match(/^(.+?)\s*[:：]\s*(\d+)$/);
+    if (m) list.push({name:m[1].trim(), count:+m[2]});
+  });
+  return list;
+}
+/* 排名：按最终得分；同分依次比较 主题与内容、结构与逻辑、语言与表达 的平均分 */
+function rankAll(contestants, scoresAll, st){
+  const groups = {};
+  for (const c of contestants){
+    const res = computeContestant(c, scoresAll, st);
+    const g = c.group || "（未分组）";
+    (groups[g] = groups[g] || []).push({c, res});
+  }
+  const tieKeys = ["content", "structure", "language"];
+  const cmp = (a, b) => {
+    if (a.res.final == null && b.res.final == null) return (a.c.order||0) - (b.c.order||0);
+    if (a.res.final == null) return 1; if (b.res.final == null) return -1;
+    if (b.res.final !== a.res.final) return b.res.final - a.res.final;
+    for (const k of tieKeys){ const d = r2(b.res.itemAvg[k]) - r2(a.res.itemAvg[k]); if (Math.abs(d) > 1e-9) return d; }
+    return 0;
+  };
+  const awards = parseAwards(st);
+  for (const g in groups){
+    const arr = groups[g].sort(cmp);
+    let rank = 0;
+    arr.forEach((x, i) => {
+      if (x.res.final == null){ x.rank = null; x.award = ""; return; }
+      if (i === 0 || cmp(arr[i-1], x) !== 0) rank = i + 1;
+      x.rank = rank;
+      x.tied = (i > 0 && cmp(arr[i-1], x) === 0) || (i < arr.length - 1 && arr[i+1].res.final != null && cmp(arr[i+1], x) === 0);
+      let cum = 0; x.award = st.restAward || ""; x.awardIdx = 0;
+      for (let k = 0; k < awards.length; k++){ cum += awards[k].count; if (rank <= cum){ x.award = awards[k].name; x.awardIdx = k + 1; break; } }
+    });
+  }
+  return groups;
+}
+
+/* ---------------- 全局状态 ---------------- */
+const S = {
+  user: null,            // {role:"judge"|"admin", id}
+  settings: settingsOf(null),
+  contestants: [],       // 数组，按 order 排序
+  scores: {},            // judge: {cid: rec}; admin: {jid: {cid: rec}}
+  passwords: {},
+  online: true,
+  sel: null,             // 评委当前选中的选手
+  tab: "run",
+  groupFilter: "",
+  lastSig: ""
+};
+function sessionLoad(){ try { S.user = JSON.parse(sessionStorage.getItem("phcs_user")); } catch(e){ S.user = null; } }
+function sessionSave(){ if (S.user) sessionStorage.setItem("phcs_user", JSON.stringify(S.user)); else sessionStorage.removeItem("phcs_user"); }
+function normContestants(obj){
+  return Object.entries(obj || {}).map(([id, c]) => Object.assign({id}, c)).sort((a, b) => (a.order||0) - (b.order||0) || String(a.no).localeCompare(String(b.no), "zh", {numeric:true}));
+}
+
+/* ---------------- 登录 ---------------- */
+function renderLogin(msg){
+  const remote = Store.remote();
+  $("#app").innerHTML = `
+  <div class="login"><div class="card">
+    <h1>演讲比赛评分系统</h1>
+    <div class="org">费城中文学校联合会</div>
+    <label>账号</label>
+    <select id="lg-id">
+      ${CONFIG.JUDGES.map(j => `<option value="${j}">评委 ${j}</option>`).join("")}
+      <option value="admin">总控 admin</option>
+    </select>
+    <label>密码</label>
+    <input id="lg-pw" type="password" autocomplete="current-password" placeholder="请输入密码">
+    <button class="primary" id="lg-go">登 录</button>
+    <div class="err" id="lg-err">${esc(msg || "")}</div>
+    <div class="mode-note">${remote ? "● 联网模式：多台设备实时同步" : "● 单机模式：数据只保存在本浏览器（试用/演示）"}</div>
+  </div></div>`;
+  const go = async () => {
+    const id = $("#lg-id").value, pw = $("#lg-pw").value;
+    if (!pw){ $("#lg-err").textContent = "请输入密码"; return; }
+    $("#lg-go").disabled = true; $("#lg-err").textContent = "";
+    try {
+      let override = await Store.get("passwords/" + id);
+      if (pwHash(id, pw) !== (override || CONFIG.DEFAULT_HASH[id])){ $("#lg-err").textContent = "账号或密码错误"; $("#lg-go").disabled = false; return; }
+      S.user = {role: id === "admin" ? "admin" : "judge", id}; sessionSave();
+      start();
+    } catch(e){ $("#lg-err").textContent = "无法连接数据库：" + e.message; $("#lg-go").disabled = false; }
+  };
+  $("#lg-go").addEventListener("click", go);
+  $("#lg-pw").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+}
+function logout(){ S.user = null; S.sel = null; sessionSave(); stopPolling(); renderLogin(); }
+
+/* ---------------- 轮询同步 ---------------- */
+let pollTimer = null;
+function stopPolling(){ clearInterval(pollTimer); pollTimer = null; }
+async function pull(){
+  try {
+    if (S.user.role === "admin"){
+      const all = await Store.get("") || {};
+      S.settings = settingsOf(all.settings);
+      S.contestants = normContestants(all.contestants);
+      S.scores = all.scores || {};
+      S.passwords = all.passwords || {};
+    } else {
+      // 评委只读取自己的评分，看不到其他评委的分数
+      const [st, cs, mine] = await Promise.all([Store.get("settings"), Store.get("contestants"), Store.get("scores/" + S.user.id)]);
+      S.settings = settingsOf(st);
+      S.contestants = normContestants(cs);
+      S.scores = mine || {};
+    }
+    setOnline(true);
+    return true;
+  } catch(e){ setOnline(false); return false; }
+}
+function setOnline(v){
+  S.online = v; const d = $("#net");
+  if (d){ d.className = "dot" + (v ? "" : " off"); d.title = v ? "已连接" : "连接中断，正在重试…"; const t = $("#net-t"); if (t) t.textContent = v ? (Store.remote() ? "已同步" : "单机模式") : "连接中断"; }
+}
+async function start(){
+  stopPolling();
+  await pull();
+  if (S.user.role === "admin") renderAdmin(true); else renderJudge(true);
+  pollTimer = setInterval(async () => {
+    if (!S.user) return;
+    const ok = await pull();
+    if (!ok) return;
+    if (S.user.role === "admin") renderAdmin(false); else renderJudge(false);
+  }, Store.remote() ? 3000 : 1500);
+}
+// 单机模式下，同一浏览器多个标签页之间即时刷新
+window.addEventListener("storage", e => { if (e.key === LKEY && S.user && !Store.remote()) pull().then(() => S.user.role === "admin" ? renderAdmin(false) : renderJudge(false)); });
+
+function topbar(roleText){
+  return `<div class="topbar">
+    <h1>${esc(S.settings.title)}</h1><span class="sub">费城中文学校联合会 · 评分系统</span>
+    <span class="sp"></span>
+    <span class="sub"><span id="net" class="dot"></span><span id="net-t">${Store.remote() ? "已同步" : "单机模式"}</span></span>
+    <span>${esc(roleText)}</span>
+    <button class="small" id="btn-logout">退出</button>
+  </div>`;
+}
+
+/* ====================================================================
+   评委端
+   ==================================================================== */
+const draft = {};       // cid -> {key: value}，评委正在编辑的草稿
+let saveTimer = null;
+let formSig = "";
+function myRec(cid){ return S.scores?.[cid] || null; }
+function myStatus(cid){ const r = myRec(cid); return !r ? "none" : r.submitted ? "sub" : "draft"; }
+const statusBadge = st => st === "open" ? `<span class="badge b-open">评分中</span>` : st === "closed" ? `<span class="badge b-closed">已结束</span>` : `<span class="badge b-pending">未开始</span>`;
+const myBadge = s => s === "sub" ? `<span class="badge b-sub">已提交</span>` : s === "draft" ? `<span class="badge b-draft">草稿</span>` : "";
+
+function renderJudge(full){
+  const inJudges = S.settings.judges.includes(S.user.id);
+  if (full || !$("#jroot")){
+    $("#app").innerHTML = topbar("评委 " + S.user.id) + `
+    <div class="wrap" id="jroot">
+      ${inJudges ? "" : `<div class="notice">您（评委 ${esc(S.user.id)}）不在本场评委名单中，评分不计入成绩。如有疑问请联系总控。</div>`}
+      <div class="jlayout">
+        <div>
+          <div class="card" style="padding:12px">
+            <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>选手列表</b><span class="muted small" id="jprog"></span></div>
+            <div class="clist" id="clist"></div>
+          </div>
+          <div class="card"><details class="rules"><summary>评分须知</summary><ul>${RULES.map(r => `<li>${esc(r)}</li>`).join("")}</ul></details></div>
+        </div>
+        <div id="jform"></div>
+      </div>
+    </div>`;
+    $("#btn-logout").addEventListener("click", logout);
+    formSig = "";
+  }
+  // 自动选中：当前选中项不存在时，优先选择“评分中”且未提交的选手
+  if (!S.sel || !S.contestants.find(c => c.id === S.sel)){
+    const open = S.contestants.find(c => c.status === "open" && myStatus(c.id) !== "sub") || S.contestants.find(c => c.status === "open") || S.contestants[0];
+    S.sel = open ? open.id : null;
+  }
+  renderJudgeList();
+  renderJudgeForm();
+  setOnline(S.online);
+}
+function renderJudgeList(){
+  const el = $("#clist"); if (!el) return;
+  if (!S.contestants.length){ el.innerHTML = `<div class="muted small">总控尚未添加选手。</div>`; $("#jprog").textContent = ""; return; }
+  const done = S.contestants.filter(c => myStatus(c.id) === "sub").length;
+  $("#jprog").textContent = `已提交 ${done}/${S.contestants.length}`;
+  el.innerHTML = S.contestants.map(c => `
+    <button class="citem ${c.id === S.sel ? "sel" : ""}" data-cid="${esc(c.id)}">
+      <div class="nm">${esc(c.no)}　${esc(c.name)}</div>
+      <div class="meta">${c.group ? `<span class="badge">${esc(c.group)}</span>` : ""}${statusBadge(c.status)}${myBadge(myStatus(c.id))}</div>
+    </button>`).join("");
+  el.querySelectorAll(".citem").forEach(b => b.addEventListener("click", () => { S.sel = b.dataset.cid; formSig = ""; renderJudgeList(); renderJudgeForm(); }));
+}
+function renderJudgeForm(){
+  const box = $("#jform"); if (!box) return;
+  const c = S.contestants.find(x => x.id === S.sel);
+  if (!c){ box.innerHTML = `<div class="card muted">请等待总控添加选手并开放评分。</div>`; formSig = ""; return; }
+  const rec = myRec(c.id);
+  const submitted = !!rec?.submitted;
+  const editable = c.status === "open" && !submitted;
+  // 只有当影响表单的状态变化时才重绘，避免打断正在输入的评委
+  const sig = [c.id, c.status, submitted, c.name, c.topic, c.group, c.no].join("|");
+  if (sig === formSig) return;
+  formSig = sig;
+  if (!draft[c.id] || submitted) draft[c.id] = Object.assign({}, rec?.s || {});
+  const d = draft[c.id];
+  let notice = "";
+  if (submitted) notice = `<div class="notice ok">您已提交该选手的评分，分数已锁定。如需更正，请联系总控退回。</div>`;
+  else if (c.status === "pending") notice = `<div class="notice">该选手尚未开始，总控开放后即可评分。</div>`;
+  else if (c.status === "closed") notice = `<div class="notice">该选手评分已结束${rec ? "，您的草稿未提交，不计入成绩" : ""}。如有问题请联系总控。</div>`;
+  box.innerHTML = `
+  <div class="card">
+    <div class="ctitle"><span class="no">${esc(c.no)}</span><h2>${esc(c.name)}</h2>${c.group ? `<span class="badge">${esc(c.group)}</span>` : ""}${statusBadge(c.status)}</div>
+    ${c.topic ? `<div class="muted" style="margin-bottom:10px">演讲题目：${esc(c.topic)}</div>` : `<div style="height:6px"></div>`}
+    ${notice}
+    <div id="items">
+    ${ITEMS.map(it => `
+      <div class="item">
+        <div class="hd"><b>${esc(it.name)}</b><span class="mx">满分 ${it.max}</span></div>
+        <div class="desc">${esc(it.desc)}</div>
+        <div class="ctl">
+          <input type="range" min="0" max="${it.max}" step="0.5" data-k="${it.key}" value="${d[it.key] ?? 0}" ${editable ? "" : "disabled"} ${d[it.key] == null ? 'style="opacity:.45"' : ""}>
+          <input type="number" min="0" max="${it.max}" step="0.5" inputmode="decimal" data-k="${it.key}" value="${fmtNum(d[it.key])}" placeholder="—" ${editable ? "" : "disabled"}>
+        </div>
+      </div>`).join("")}
+    </div>
+    <div class="totalbar">
+      <span>合计</span><span class="tot" id="jtot">0</span><span class="muted">/ 100</span>
+      <span class="sp"></span>
+      <span class="muted small" id="jsave"></span>
+      ${editable ? `<button class="primary" id="jsubmit">提交评分</button>` : ""}
+    </div>
+  </div>`;
+  const update = () => {
+    const filled = ITEMS.filter(it => d[it.key] != null).length;
+    $("#jtot").textContent = fmtNum(r2(itemTotal(d)));
+    const btn = $("#jsubmit"); if (btn) btn.textContent = filled === ITEMS.length ? "提交评分" : `提交评分（已填 ${filled}/${ITEMS.length}）`;
+  };
+  box.querySelectorAll("#items input").forEach(inp => {
+    inp.addEventListener("input", () => {
+      const k = inp.dataset.k, it = ITEMS.find(x => x.key === k);
+      const pair = box.querySelectorAll(`#items input[data-k="${k}"]`);
+      let v = inp.value === "" ? null : +inp.value;
+      const bad = v != null && (isNaN(v) || v < 0 || v > it.max || Math.round(v * 2) !== v * 2);
+      pair[1].classList.toggle("bad", bad);
+      if (inp.type === "range"){ pair[1].value = fmtNum(v); pair[1].classList.remove("bad"); pair[0].style.opacity = 1; }
+      else if (!bad && v != null){ pair[0].value = v; pair[0].style.opacity = 1; }
+      if (bad) return;
+      if (v == null) delete d[k]; else d[k] = v;
+      update(); scheduleDraftSave(c.id);
+    });
+  });
+  if ($("#jsubmit")) $("#jsubmit").addEventListener("click", () => submitScore(c));
+  update();
+}
+function scheduleDraftSave(cid){
+  $("#jsave") && ($("#jsave").textContent = "编辑中…");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const cur = await Store.get(`scores/${S.user.id}/${cid}`);
+      if (cur?.submitted) return;
+      const rec = {s: draft[cid], submitted:false, ts: Date.now()};
+      await Store.put(`scores/${S.user.id}/${cid}`, rec);
+      S.scores[cid] = rec;
+      $("#jsave") && ($("#jsave").textContent = "草稿已自动保存");
+      renderJudgeList();
+    } catch(e){ $("#jsave") && ($("#jsave").textContent = "草稿保存失败，网络恢复后会重试"); setTimeout(() => scheduleDraftSave(cid), 4000); }
+  }, 700);
+}
+async function submitScore(c){
+  const d = draft[c.id] || {};
+  const missing = ITEMS.filter(it => d[it.key] == null);
+  if (missing.length){ toast("还有未填写的项目：" + missing.map(x => x.name).join("、"), true); return; }
+  const bad = $("#items input.bad"); if (bad){ toast("有分数超出范围，请检查", true); return; }
+  const rows = ITEMS.map(it => `<tr><td>${esc(it.name)}</td><td class="num">${fmtNum(d[it.key])} / ${it.max}</td></tr>`).join("");
+  const ok = await confirmBox("确认提交评分", `<p>选手：<b>${esc(c.no)} ${esc(c.name)}</b></p><table>${rows}<tr><th>合计</th><th class="num">${fmtNum(r2(itemTotal(d)))} / 100</th></tr></table><p class="muted small">提交后分数锁定，评委本人不能再修改。</p>`, "确认提交");
+  if (!ok) return;
+  clearTimeout(saveTimer);
+  try {
+    const latest = await Store.get("contestants/" + c.id);
+    if (!latest || latest.status !== "open"){ toast("该选手评分已关闭，无法提交。请联系总控。", true); await pull(); renderJudge(false); return; }
+    const rec = {s: Object.assign({}, d), submitted:true, ts: Date.now()};
+    await Store.put(`scores/${S.user.id}/${c.id}`, rec);
+    S.scores[c.id] = rec; formSig = "";
+    toast("已提交");
+    // 自动跳到下一位“评分中”且未提交的选手
+    const next = S.contestants.find(x => x.status === "open" && myStatus(x.id) !== "sub");
+    if (next) S.sel = next.id;
+    renderJudgeList(); renderJudgeForm();
+  } catch(e){ toast("提交失败：" + e.message + "，请重试", true); }
+}
+
+/* ====================================================================
+   总控端
+   ==================================================================== */
+const TABS = [["run","赛程与选手"],["progress","评分进度"],["table","得分总表"],["result","比赛结果"],["settings","系统设置"]];
+function adminBusy(){ const a = document.activeElement; return a && $("#aview") && $("#aview").contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); }
+function renderAdmin(full){
+  if (full || !$("#aview")){
+    $("#app").innerHTML = topbar("总控 admin") + `<div class="wrap"><div class="tabs" id="tabs"></div><div id="aview"></div></div>`;
+    $("#btn-logout").addEventListener("click", logout);
+    S.lastSig = "";
+  }
+  $("#tabs").innerHTML = TABS.map(([k, n]) => `<button class="${S.tab === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("");
+  $("#tabs").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.tab = b.dataset.t; S.lastSig = ""; renderAdmin(false); }));
+  const sig = S.tab + "|" + JSON.stringify([S.settings, S.contestants, S.scores, Object.keys(S.passwords)]) + "|" + S.groupFilter;
+  if (!full && sig === S.lastSig) return;
+  if (!full && adminBusy()) return;    // 正在输入时不打断
+  if (document.querySelector(".mask")) return;
+  S.lastSig = sig;
+  const v = $("#aview");
+  ({run: viewRun, progress: viewProgress, table: viewTable, result: viewResult, settings: viewSettings})[S.tab](v);
+  setOnline(S.online);
+}
+async function act(fn, okMsg){
+  try { await fn(); await pull(); S.lastSig = ""; renderAdmin(false); if (okMsg) toast(okMsg); }
+  catch(e){ toast("操作失败：" + e.message, true); }
+}
+function submittedCount(cid){ return S.settings.judges.filter(j => S.scores?.[j]?.[cid]?.submitted).length; }
+function groupsList(){ return [...new Set(S.contestants.map(c => c.group || "（未分组）"))]; }
+function groupSelect(){
+  const gs = groupsList();
+  if (gs.length < 2) return "";
+  return `<select id="gsel"><option value="">全部组别</option>${gs.map(g => `<option ${S.groupFilter === g ? "selected" : ""}>${esc(g)}</option>`).join("")}</select>`;
+}
+function bindGroupSelect(){ const g = $("#gsel"); if (g) g.addEventListener("change", () => { S.groupFilter = g.value; S.lastSig = ""; renderAdmin(false); }); }
+
+/* ---- 赛程与选手 ---- */
+function viewRun(v){
+  const st = S.settings, J = st.judges.length;
+  const total = S.contestants.length, done = S.contestants.filter(c => J && submittedCount(c.id) >= J).length;
+  const openN = S.contestants.filter(c => c.status === "open").length;
+  v.innerHTML = `
+  <div class="kpis">
+    <div class="kpi"><div class="v">${total}</div><div class="l">选手</div></div>
+    <div class="kpi"><div class="v">${J}</div><div class="l">本场评委</div></div>
+    <div class="kpi"><div class="v">${openN}</div><div class="l">评分中</div></div>
+    <div class="kpi"><div class="v">${done}/${total}</div><div class="l">全部评委已提交</div></div>
+    <div class="kpi"><div class="v">${fmtTime(st.timeLimitSec)}</div><div class="l">规定时间 ±${st.toleranceSec}秒</div></div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">选手与赛程</h2>
+      <div class="row">
+        <button class="small" id="b-openall">全部开放评分</button>
+        <button class="small" id="b-closeall">全部结束评分</button>
+        <button class="small primary" id="b-add">＋ 添加选手</button>
+        <button class="small" id="b-bulk">批量导入</button>
+      </div>
+    </div>
+    <p class="muted small" style="margin:0 0 8px">点“开放”后评委才能为该选手打分；“结束”后评委不能再提交。实际用时输入格式如 5:12，系统按时间规则自动计算扣分。</p>
+    <div class="tscroll"><table>
+      <tr><th>顺序</th><th>编号</th><th>姓名</th><th>组别</th><th>题目</th><th class="c">状态</th><th class="c">已提交</th><th class="c">实际用时</th><th class="c">时间扣分</th><th class="noprint"></th></tr>
+      ${S.contestants.map((c, i) => {
+        const n = submittedCount(c.id), ded = timeDeduction(c.durationSec, st);
+        return `<tr data-cid="${esc(c.id)}">
+          <td class="c">${i + 1}</td><td>${esc(c.no)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.group || "")}</td><td class="small">${esc(c.topic || "")}</td>
+          <td class="c">${statusBadge(c.status)}<br>
+            ${c.status !== "open" ? `<button class="small" data-a="open">开放</button>` : `<button class="small" data-a="close">结束</button>`}
+            ${c.status === "closed" ? `<button class="small ghost" data-a="reopen" title="重新开放">重开</button>` : ""}</td>
+          <td class="c">${n}/${J}</td>
+          <td class="c"><input class="timein" data-a="time" value="${fmtTime(c.durationSec)}" placeholder="m:ss"></td>
+          <td class="c">${c.durationSec == null ? "—" : ded ? `<b style="color:var(--red)">−${ded}</b>` : "0"}</td>
+          <td class="noprint" style="white-space:nowrap">
+            <button class="small" data-a="up" ${i === 0 ? "disabled" : ""}>↑</button><button class="small" data-a="down" ${i === S.contestants.length - 1 ? "disabled" : ""}>↓</button>
+            <button class="small" data-a="edit">编辑</button><button class="small danger" data-a="del">删除</button></td>
+        </tr>`; }).join("") || `<tr><td colspan="10" class="muted">还没有选手，请点击“添加选手”或“批量导入”。</td></tr>`}
+    </table></div>
+  </div>`;
+  $("#b-add").addEventListener("click", () => editContestant(null));
+  $("#b-bulk").addEventListener("click", bulkImport);
+  $("#b-openall").addEventListener("click", async () => { if (await confirmBox("全部开放评分", "所有“未开始”的选手都将开放评分（已结束的不变）。", "开放")) act(() => Promise.all(S.contestants.filter(c => c.status !== "open" && c.status !== "closed").map(c => Store.put(`contestants/${c.id}/status`, "open"))), "已全部开放"); });
+  $("#b-closeall").addEventListener("click", async () => { if (await confirmBox("全部结束评分", "所有“评分中”的选手都将结束评分，未提交的评委将不能再提交。", "结束")) act(() => Promise.all(S.contestants.filter(c => c.status === "open").map(c => Store.put(`contestants/${c.id}/status`, "closed"))), "已全部结束"); });
+  v.querySelectorAll("tr[data-cid]").forEach(tr => {
+    const cid = tr.dataset.cid, c = S.contestants.find(x => x.id === cid);
+    tr.querySelectorAll("[data-a]").forEach(el => {
+      const a = el.dataset.a;
+      if (a === "time"){
+        el.addEventListener("change", () => {
+          const sec = parseTime(el.value);
+          if (Number.isNaN(sec)){ toast("用时格式不正确，请输入如 5:12", true); el.value = fmtTime(c.durationSec); return; }
+          act(() => Store.put(`contestants/${cid}/durationSec`, sec), sec == null ? "已清除用时" : `已记录用时 ${fmtTime(sec)}`);
+        });
+        el.addEventListener("keydown", e => { if (e.key === "Enter") el.blur(); });
+        return;
+      }
+      el.addEventListener("click", async () => {
+        if (a === "open" || a === "reopen") act(() => Store.put(`contestants/${cid}/status`, "open"), `${c.name} 已开放评分`);
+        else if (a === "close"){
+          const n = submittedCount(cid), J = S.settings.judges.length;
+          if (n < J && !(await confirmBox("结束评分", `只有 ${n}/${J} 位评委提交了 ${esc(c.name)} 的评分。结束后其余评委不能再提交，确定结束吗？`, "结束评分"))) return;
+          act(() => Store.put(`contestants/${cid}/status`, "closed"), `${c.name} 评分已结束`);
+        }
+        else if (a === "edit") editContestant(c);
+        else if (a === "del"){
+          if (await confirmBox("删除选手", `确定删除 <b>${esc(c.no)} ${esc(c.name)}</b> 吗？该选手的所有评分也将一并删除，无法恢复。`, "删除", true))
+            act(async () => { await Store.del("contestants/" + cid); await Promise.all(CONFIG.JUDGES.map(j => S.scores?.[j]?.[cid] ? Store.del(`scores/${j}/${cid}`) : null)); }, "已删除");
+        }
+        else if (a === "up" || a === "down"){
+          const i = S.contestants.indexOf(c), j = a === "up" ? i - 1 : i + 1, o = S.contestants[j];
+          act(() => Promise.all(S.contestants.map((x, k) => { const nk = x === c ? j : x === o ? i : k; return (x.order !== nk) ? Store.put(`contestants/${x.id}/order`, nk) : null; })));
+        }
+      });
+    });
+  });
+}
+async function editContestant(c){
+  const val = await modal(c ? "编辑选手" : "添加选手", `
+    <div class="form-grid">
+      <label>选手编号</label><input id="e-no" value="${esc(c?.no || "")}" placeholder="如 A01">
+      <label>姓名</label><input id="e-name" value="${esc(c?.name || "")}">
+      <label>组别（可选）</label><input id="e-group" value="${esc(c?.group || "")}" placeholder="如 初中组；不分组可留空" list="glist">
+      <label>演讲题目（可选）</label><input id="e-topic" value="${esc(c?.topic || "")}">
+    </div><datalist id="glist">${groupsList().map(g => `<option>${esc(g)}</option>`).join("")}</datalist>`,
+    [{label:"取消", value:null}, {label:"保存", cls:"primary", value: m => {
+      const o = {no: m.querySelector("#e-no").value.trim(), name: m.querySelector("#e-name").value.trim(), group: m.querySelector("#e-group").value.trim(), topic: m.querySelector("#e-topic").value.trim()};
+      if (!o.name){ toast("请填写姓名", true); return undefined; }
+      if (!o.no) o.no = String(S.contestants.length + 1);
+      return o; }}]);
+  if (!val) return;
+  if (c) act(() => Promise.all(Object.entries(val).map(([k, x]) => Store.put(`contestants/${c.id}/${k}`, x))), "已保存");
+  else act(() => Store.put("contestants/" + newId(), Object.assign(val, {status:"pending", order: nextOrder()})), "已添加");
+}
+let idSeq = 0;
+function newId(){ return "c" + Date.now().toString(36) + (idSeq++).toString(36) + Math.random().toString(36).slice(2, 5); }
+function nextOrder(){ return S.contestants.reduce((m, c) => Math.max(m, (c.order || 0) + 1), 0); }
+async function bulkImport(){
+  const text = await modal("批量导入选手", `
+    <p class="small muted" style="margin-top:0">每行一位选手，字段用逗号或 Tab 分隔：<b>编号, 姓名, 组别, 题目</b>（组别、题目可省略）。可直接从 Excel 复制粘贴。</p>
+    <textarea id="bulk" placeholder="A01, 张小明, 初中组, 我的中文梦&#10;A02, 李华, 初中组, 家乡的味道"></textarea>`,
+    [{label:"取消", value:null}, {label:"导入", cls:"primary", value: m => m.querySelector("#bulk").value}]);
+  if (!text) return;
+  const rows = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.split(/\t|,|，/).map(x => x.trim()));
+  const list = rows.filter(r => r.length >= 2 && r[1] && !/^姓名$/.test(r[1]));
+  if (!list.length){ toast("没有识别到有效的行", true); return; }
+  let ord = nextOrder();
+  act(() => Promise.all(list.map(r => Store.put("contestants/" + newId(), {no:r[0], name:r[1], group:r[2] || "", topic:r.slice(3).join("，") || "", status:"pending", order: ord++}))), `已导入 ${list.length} 位选手`);
+}
+
+/* ---- 评分进度（总控可见所有评委分数） ---- */
+function viewProgress(v){
+  const st = S.settings, J = st.judges;
+  v.innerHTML = `
+  <div class="card">
+    <h2>评分进度</h2>
+    <p class="muted small" style="margin:0 0 10px">蓝色为已提交（显示总分），黄色为草稿（未提交，不计分）。点击格子可查看明细、退回修改或删除。</p>
+    <div class="tscroll"><table>
+      <tr><th>编号</th><th>姓名</th><th class="c">状态</th>${J.map(j => `<th class="c">${j}</th>`).join("")}<th class="c">已提交</th></tr>
+      ${S.contestants.map(c => `<tr><td>${esc(c.no)}</td><td><b>${esc(c.name)}</b></td><td class="c">${statusBadge(c.status)}</td>
+        ${J.map(j => { const r = S.scores?.[j]?.[c.id];
+          return `<td class="c"><span class="cell ${!r ? "none" : r.submitted ? "sub" : "draft"}" data-j="${j}" data-c="${esc(c.id)}">${!r ? "—" : (r.submitted ? fmtNum(r2(itemTotal(r.s))) : "草稿")}</span></td>`; }).join("")}
+        <td class="c">${submittedCount(c.id)}/${J.length}</td></tr>`).join("") || `<tr><td colspan="${J.length + 4}" class="muted">暂无选手</td></tr>`}
+    </table></div>
+  </div>`;
+  v.querySelectorAll(".cell").forEach(el => el.addEventListener("click", () => scoreDetail(el.dataset.j, el.dataset.c)));
+}
+async function scoreDetail(jid, cid){
+  const c = S.contestants.find(x => x.id === cid), r = S.scores?.[jid]?.[cid];
+  if (!r){ toast(`评委 ${jid} 尚未给 ${c.name} 打分`); return; }
+  const body = `<p>评委 <b>${jid}</b> → 选手 <b>${esc(c.no)} ${esc(c.name)}</b>　${r.submitted ? '<span class="badge b-sub">已提交</span>' : '<span class="badge b-draft">草稿</span>'}</p>
+    <table>${ITEMS.map(it => `<tr><td>${esc(it.name)}</td><td class="num">${r.s?.[it.key] ?? "—"} / ${it.max}</td></tr>`).join("")}
+    <tr><th>合计</th><th class="num">${fmtNum(r2(itemTotal(r.s)))}</th></tr></table>
+    <p class="muted small">时间：${r.ts ? new Date(r.ts).toLocaleString() : ""}</p>`;
+  const btns = [{label:"关闭", value:"x"}, {label:"删除该评分", value:"del", cls:"danger"}];
+  if (r.submitted) btns.push({label:"退回评委修改", value:"unlock", cls:"primary"});
+  const a = await modal("评分明细", body, btns);
+  if (a === "unlock"){
+    act(async () => { await Store.put(`scores/${jid}/${cid}/submitted`, false); if (c.status !== "open") await Store.put(`contestants/${cid}/status`, "open"); }, `已退回评委 ${jid} 修改（该选手已重新开放）`);
+  } else if (a === "del"){
+    if (await confirmBox("删除评分", `确定删除评委 ${jid} 对 ${esc(c.name)} 的评分吗？`, "删除", true)) act(() => Store.del(`scores/${jid}/${cid}`), "已删除");
+  }
+}
+
+/* ---- 得分总表 ---- */
+function tableRows(){
+  const groups = rankAll(S.contestants, S.scores, S.settings);
+  let rows = [];
+  for (const g in groups) if (!S.groupFilter || S.groupFilter === g) rows = rows.concat(groups[g].map(x => Object.assign({g}, x)));
+  return {groups, rows};
+}
+function viewTable(v){
+  const st = S.settings, J = st.judges, {rows} = tableRows();
+  const multiGroup = groupsList().length > 1;
+  v.innerHTML = `
+  <div class="card">
+    <div class="print-head"><h2>${esc(st.title)} 得分总表</h2><div>${esc(S.groupFilter || "")}　打印时间：${new Date().toLocaleString()}</div></div>
+    <div class="row noprint" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">得分总表</h2>
+      <div class="row">${groupSelect()}<button class="small" id="b-csv">导出 Excel(CSV)</button><button class="small" id="b-print">打印</button></div>
+    </div>
+    <p class="muted small noprint" style="margin:0 0 10px">有效评委 ≥${st.trimMin} 人时去掉一个最高分、一个最低分（划线显示），取其余平均，保留两位小数；时间扣分从“时间控制”项中扣除，最多扣 ${st.maxDeduct} 分。同分依次比较“主题与内容”“结构与逻辑”“语言与表达”。</p>
+    <div class="tscroll"><table>
+      <tr><th class="c">名次</th><th>编号</th><th>姓名</th>${multiGroup ? "<th>组别</th>" : ""}
+        ${J.map(j => `<th class="num">${j}</th>`).join("")}
+        <th class="c">有效</th><th class="num">平均分</th>
+        ${ITEMS.map(it => `<th class="num" title="${esc(it.name)}">${esc(it.name.slice(0,2))}</th>`).join("")}
+        <th class="c">用时</th><th class="num">时间扣分</th><th class="num">最终得分</th></tr>
+      ${rows.map(x => { const res = x.res, c = x.c;
+        return `<tr><td class="c rank">${x.rank ?? "—"}${x.tied ? "<span class='muted small'>(并)</span>" : ""}</td><td>${esc(c.no)}</td><td><b>${esc(c.name)}</b></td>${multiGroup ? `<td>${esc(x.g)}</td>` : ""}
+          ${J.map(j => { const rec = res.recs.find(r => r.jid === j);
+            if (!rec) return `<td class="num muted">—</td>`;
+            const dropped = res.trimmed && (j === res.dropHi || j === res.dropLo);
+            return `<td class="num ${dropped ? "drop" : ""}">${fmtNum(r2(rec.total))}</td>`; }).join("")}
+          <td class="c">${res.n}</td><td class="num">${f2(res.avgTotal)}</td>
+          ${ITEMS.map(it => `<td class="num small">${res.itemAvg ? f2(res.itemAvg[it.key]) : "—"}</td>`).join("")}
+          <td class="c">${fmtTime(c.durationSec) || "—"}</td>
+          <td class="num">${res.effDed ? "−" + f2(res.effDed) : "0"}</td>
+          <td class="num final">${f2(res.final)}</td></tr>`; }).join("") || `<tr><td colspan="30" class="muted">暂无数据</td></tr>`}
+    </table></div>
+  </div>`;
+  bindGroupSelect();
+  $("#b-print").addEventListener("click", () => window.print());
+  $("#b-csv").addEventListener("click", exportCsv);
+}
+function exportCsv(){
+  const st = S.settings, J = st.judges, {groups} = tableRows();
+  const head = ["组别","名次","奖项","编号","姓名","题目", ...J.map(j => "评委" + j), "有效评委数","去掉最高(评委)","去掉最低(评委)","平均分", ...ITEMS.map(it => it.name + "(平均)"), "实际用时","时间扣分","最终得分"];
+  const lines = [head];
+  for (const g in groups) for (const x of groups[g]){
+    const res = x.res, c = x.c;
+    lines.push([g, x.rank ?? "", x.award || "", c.no, c.name, c.topic || "",
+      ...J.map(j => { const r = res.recs.find(q => q.jid === j); return r ? r2(r.total) : ""; }),
+      res.n, res.dropHi || "", res.dropLo || "", res.avgTotal == null ? "" : r2(res.avgTotal).toFixed(2),
+      ...ITEMS.map(it => res.itemAvg ? r2(res.itemAvg[it.key]).toFixed(2) : ""),
+      fmtTime(c.durationSec), res.effDed ? r2(res.effDed).toFixed(2) : "0", res.final == null ? "" : res.final.toFixed(2)]);
+  }
+  const csv = "\ufeff" + lines.map(l => l.map(x => { x = String(x ?? ""); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; }).join(",")).join("\r\n");
+  download(`${st.title}-得分总表.csv`, csv, "text/csv;charset=utf-8");
+}
+function download(name, text, type){
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+/* ---- 比赛结果 ---- */
+function viewResult(v){
+  const st = S.settings, groups = rankAll(S.contestants, S.scores, st);
+  const pending = S.contestants.filter(c => submittedCount(c.id) < st.judges.length || c.status !== "closed").length;
+  v.innerHTML = `
+  <div class="card">
+    <div class="print-head"><h2>${esc(st.title)} 比赛结果</h2><div>费城中文学校联合会　${new Date().toLocaleDateString()}</div></div>
+    <div class="row noprint" style="justify-content:space-between;margin-bottom:10px">
+      <h2 style="margin:0">比赛结果</h2>
+      <div class="row">${groupSelect()}<button class="small" id="b-print">打印结果</button></div>
+    </div>
+    ${pending ? `<div class="notice noprint">还有 ${pending} 位选手未结束评分或评委未全部提交，以下为当前暂定结果。</div>` : `<div class="notice ok noprint">全部选手评分已结束，结果为最终结果。</div>`}
+    ${Object.keys(groups).filter(g => !S.groupFilter || S.groupFilter === g).map(g => `
+      <div class="result-group">
+        ${Object.keys(groups).length > 1 || g !== "（未分组）" ? `<h3>${esc(g)}</h3>` : ""}
+        <table>
+          <tr><th class="c" style="width:70px">名次</th><th>奖项</th><th>编号</th><th>姓名</th><th>题目</th><th class="num">最终得分</th></tr>
+          ${groups[g].map(x => `<tr><td class="c rank">${x.rank ?? "—"}</td><td class="award aw${x.awardIdx || 0}">${esc(x.award || "")}</td><td>${esc(x.c.no)}</td><td><b>${esc(x.c.name)}</b></td><td class="small">${esc(x.c.topic || "")}</td><td class="num final">${f2(x.res.final)}</td></tr>`).join("")}
+        </table>
+      </div>`).join("") || `<p class="muted">暂无数据</p>`}
+    <p class="muted small">名次按最终得分排列；同分依次比较“主题与内容”“结构与逻辑”“语言与表达”平均分，仍相同则并列。奖项名额可在“系统设置”中调整。</p>
+  </div>`;
+  bindGroupSelect();
+  $("#b-print").addEventListener("click", () => window.print());
+}
+
+/* ---- 系统设置 ---- */
+function viewSettings(v){
+  const st = S.settings;
+  v.innerHTML = `
+  <div class="grid2">
+    <div class="card">
+      <h2>比赛参数</h2>
+      <div class="form-grid">
+        <label>比赛名称</label><input id="s-title" value="${esc(st.title)}">
+        <label>规定时间</label><input id="s-limit" value="${fmtTime(st.timeLimitSec)}" placeholder="5:00">
+        <label>允许浮动（秒）</label><input id="s-tol" type="number" min="0" value="${st.toleranceSec}">
+        <label>每满多少秒扣 1 分</label><input id="s-step" type="number" min="1" value="${st.stepSec}">
+        <label>时间项最多扣分</label><input id="s-max" type="number" min="0" max="5" value="${st.maxDeduct}">
+        <label>不足时间也扣分</label><label><input id="s-under" type="checkbox" ${st.underTimeDeduct ? "checked" : ""}> 低于下限同样按规则扣分</label>
+        <label>去最高最低分条件</label><div class="row">有效评委 ≥ <input id="s-trim" type="number" min="3" style="width:70px" value="${st.trimMin}"> 人</div>
+        <label>奖项名额</label><textarea id="s-awards" style="min-height:80px" placeholder="一等奖:1">${esc(st.awards)}</textarea>
+        <label>其余选手奖项</label><input id="s-rest" value="${esc(st.restAward)}" placeholder="如 优秀奖；留空则不授奖">
+      </div>
+      <p class="muted small">奖项名额每组分别计算，每行一个“奖项:人数”。</p>
+      <h2 style="margin-top:14px">本场评委</h2>
+      <div>${CONFIG.JUDGES.map(j => `<label class="jchk"><input type="checkbox" class="s-j" value="${j}" ${st.judges.includes(j) ? "checked" : ""}> ${j}</label>`).join("")}</div>
+      <p class="muted small">只有勾选的评委的分数计入成绩。</p>
+      <button class="primary" id="s-save">保存设置</button>
+    </div>
+    <div>
+      <div class="card">
+        <h2>账号密码</h2>
+        <p class="muted small" style="margin-top:0">为任一账号设置新密码。已修改过的账号标注“已改”。</p>
+        <div class="row">
+          <select id="p-id">${CONFIG.JUDGES.map(j => `<option value="${j}">评委 ${j}${S.passwords[j] ? "（已改）" : ""}</option>`).join("")}<option value="admin">总控 admin${S.passwords.admin ? "（已改）" : ""}</option></select>
+          <input id="p-pw" type="text" placeholder="新密码（至少4位）" style="width:160px">
+          <button id="p-save">设置</button>
+          <button id="p-reset" class="ghost">恢复默认</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>数据与连接</h2>
+        <p class="small" style="margin-top:0">当前模式：<b>${Store.remote() ? "联网同步" : "单机（仅本浏览器）"}</b>${Store.remote() ? `<br><span class="muted">${esc(dbUrl())} / ${esc(CONFIG.DB_ROOT)}</span>` : ""}</p>
+        <div class="row" style="margin-bottom:10px">
+          <input id="d-url" placeholder="Firebase 数据库地址 https://xxx.firebaseio.com" style="flex:1;min-width:220px" value="${esc(localStorage.getItem("phcs_db_url") || "")}">
+          <button id="d-set">本机切换</button>
+        </div>
+        <p class="muted small">“本机切换”只影响这台设备。要让所有评委使用同一数据库，请把地址写入网页文件的 CONFIG.DB_URL，或把带 ?db=地址 的链接发给评委。</p>
+        <div class="row">
+          <button id="d-export">备份数据(JSON)</button>
+          <button id="d-import">从备份恢复</button>
+          <button id="d-clear-scores" class="danger">清空全部评分</button>
+          <button id="d-clear-all" class="danger">清空全部数据</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+  $("#s-save").addEventListener("click", () => {
+    const lim = parseTime($("#s-limit").value);
+    if (!lim){ toast("规定时间格式不正确", true); return; }
+    const judges = [...v.querySelectorAll(".s-j:checked")].map(x => x.value);
+    if (!judges.length){ toast("至少选择一位评委", true); return; }
+    const ns = {title: $("#s-title").value.trim() || "演讲比赛", timeLimitSec: lim, toleranceSec: Math.max(0, +$("#s-tol").value || 0),
+      stepSec: Math.max(1, +$("#s-step").value || 30), maxDeduct: Math.max(0, Math.min(5, +$("#s-max").value || 0)), underTimeDeduct: $("#s-under").checked,
+      trimMin: Math.max(3, +$("#s-trim").value || 5), awards: $("#s-awards").value.trim(), restAward: $("#s-rest").value.trim(), judges};
+    act(() => Store.put("settings", ns), "设置已保存");
+  });
+  $("#p-save").addEventListener("click", () => {
+    const id = $("#p-id").value, pw = $("#p-pw").value.trim();
+    if (pw.length < 4){ toast("密码至少 4 位", true); return; }
+    act(() => Store.put("passwords/" + id, pwHash(id, pw)), `已设置 ${id} 的新密码`);
+    $("#p-pw").value = "";
+  });
+  $("#p-reset").addEventListener("click", () => { const id = $("#p-id").value; act(() => Store.del("passwords/" + id), `${id} 已恢复默认密码`); });
+  $("#d-set").addEventListener("click", async () => {
+    const u = $("#d-url").value.trim();
+    if (u && !/^https:\/\//.test(u)){ toast("地址应以 https:// 开头", true); return; }
+    if (u) localStorage.setItem("phcs_db_url", u); else localStorage.removeItem("phcs_db_url");
+    toast(u ? "已切换到联网数据库，请重新登录" : "已切换到单机模式，请重新登录"); setTimeout(logout, 800);
+  });
+  $("#d-export").addEventListener("click", async () => {
+    const all = await Store.get("") || {};
+    download(`${st.title}-备份-${new Date().toISOString().slice(0,16).replace(/[:T]/g, "")}.json`, JSON.stringify(all, null, 1), "application/json");
+  });
+  $("#d-import").addEventListener("click", () => {
+    const f = document.createElement("input"); f.type = "file"; f.accept = ".json,application/json";
+    f.addEventListener("change", async () => {
+      try {
+        const data = JSON.parse(await f.files[0].text());
+        if (typeof data !== "object" || !data) throw new Error("文件格式不对");
+        if (await confirmBox("从备份恢复", "将用备份文件覆盖当前全部数据（选手、评分、设置、密码），确定吗？", "覆盖恢复", true)) act(() => Store.put("", data), "已恢复");
+      } catch(e){ toast("读取失败：" + e.message, true); }
+    });
+    f.click();
+  });
+  const typed = (title, word) => modal(title, `<p>此操作无法撤销，建议先“备份数据”。请输入 <b>${word}</b> 确认：</p><input id="cf" style="width:100%">`,
+    [{label:"取消", value:false}, {label:"确认", cls:"primary", value: m => m.querySelector("#cf").value.trim() === word}]);
+  $("#d-clear-scores").addEventListener("click", async () => { if (await typed("清空全部评分", "清空评分")) act(() => Store.del("scores"), "评分已清空"); });
+  $("#d-clear-all").addEventListener("click", async () => { if (await typed("清空全部数据", "清空全部")) act(() => Store.put("", null), "数据已清空"); });
+}
+
+/* ---------------- 启动 ---------------- */
+sessionLoad();
+if (S.user) start(); else renderLogin();
+</script>
+</body>
+</html>
