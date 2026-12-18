@@ -163,6 +163,7 @@ const CONFIG = {
   DB_ROOT: "speech2026",      // 数据库中的根节点名，换一届比赛可改名
   SALT: "PHCS2026-speech",
   JUDGES: ["101","102","103","104","105","106","107","108","109","110"],
+  TEST_JUDGES: ["201","202"],   // 测试账号：默认不计入成绩，可在“系统设置 → 本场评委”中勾选
   // 默认密码的 SHA-256 摘要（明文不保存在网页里）。总控登录后可在“系统设置”中修改任何账号的密码。
   DEFAULT_HASH: {
       "101": "ef7395fca4c410a1256ae447f3e5c9c4429fec1665045b923b7b348f45f087f1",
@@ -175,6 +176,8 @@ const CONFIG = {
       "108": "ad848b5a0a2498559a8a3ec0ac614544cd71c838c21b7ae5f90f6cf16c13d220",
       "109": "887487d24cc9687d4f64017a95b975584cf0193781d34ae1d9c6387f4febb0be",
       "110": "99e4fc49e9e927a23cbc0d2039fde338e3f6031f412a332fb597bf7a5bd0ddd3",
+      "201": "f40b82791b9a038ab5f3c1e70c4a148b55185b3f88a6fcb50d9cced7705935d3",
+      "202": "1f95a07c339b2f12e3343498ce900036b8df88bddf7ff3acb400357105de3177",
       "admin": "69276675ece0c193abd37a84926b961ff0799c71fb620208a22c3447dd061614"
   }
 };
@@ -208,6 +211,8 @@ const DEFAULT_SETTINGS = {
   awards: "一等奖:1\n二等奖:2\n三等奖:3",
   restAward: "优秀奖"
 };
+
+const ALL_JUDGES = CONFIG.JUDGES.concat(CONFIG.TEST_JUDGES || []);
 
 /* ---------------- SHA-256（纯 JS，避免 http/本地文件下无法使用 crypto.subtle） ---------------- */
 const SHA_K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
@@ -420,7 +425,7 @@ function renderLogin(msg){
     <div class="org">费城中文学校联合会</div>
     <label>账号</label>
     <select id="lg-id">
-      ${CONFIG.JUDGES.map(j => `<option value="${j}">评委 ${j}</option>`).join("")}
+      ${ALL_JUDGES.map(j => `<option value="${j}">评委 ${j}${(CONFIG.TEST_JUDGES || []).includes(j) ? "（测试）" : ""}</option>`).join("")}
       <option value="admin">总控 admin</option>
     </select>
     <label>密码</label>
@@ -658,8 +663,11 @@ function renderAdmin(full){
     $("#btn-logout").addEventListener("click", logout);
     S.lastSig = "";
   }
-  $("#tabs").innerHTML = TABS.map(([k, n]) => `<button class="${S.tab === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("");
-  $("#tabs").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.tab = b.dataset.t; S.lastSig = ""; renderAdmin(false); }));
+  if (!$("#tabs").children.length){
+    $("#tabs").innerHTML = TABS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join("");
+    $("#tabs").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.tab = b.dataset.t; S.lastSig = ""; renderAdmin(false); }));
+  }
+  $("#tabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === S.tab));
   const sig = S.tab + "|" + JSON.stringify([S.settings, S.contestants, S.scores, Object.keys(S.passwords)]) + "|" + S.groupFilter;
   if (!full && sig === S.lastSig) return;
   if (!full && adminBusy()) return;    // 正在输入时不打断
@@ -751,7 +759,7 @@ function viewRun(v){
         else if (a === "edit") editContestant(c);
         else if (a === "del"){
           if (await confirmBox("删除选手", `确定删除 <b>${esc(c.no)} ${esc(c.name)}</b> 吗？该选手的所有评分也将一并删除，无法恢复。`, "删除", true))
-            act(async () => { await Store.del("contestants/" + cid); await Promise.all(CONFIG.JUDGES.map(j => S.scores?.[j]?.[cid] ? Store.del(`scores/${j}/${cid}`) : null)); }, "已删除");
+            act(async () => { await Store.del("contestants/" + cid); await Promise.all(ALL_JUDGES.map(j => S.scores?.[j]?.[cid] ? Store.del(`scores/${j}/${cid}`) : null)); }, "已删除");
         }
         else if (a === "up" || a === "down"){
           const i = S.contestants.indexOf(c), j = a === "up" ? i - 1 : i + 1, o = S.contestants[j];
@@ -935,7 +943,7 @@ function viewSettings(v){
       </div>
       <p class="muted small">奖项名额每组分别计算，每行一个“奖项:人数”。</p>
       <h2 style="margin-top:14px">本场评委</h2>
-      <div>${CONFIG.JUDGES.map(j => `<label class="jchk"><input type="checkbox" class="s-j" value="${j}" ${st.judges.includes(j) ? "checked" : ""}> ${j}</label>`).join("")}</div>
+      <div>${ALL_JUDGES.map(j => `<label class="jchk"><input type="checkbox" class="s-j" value="${j}" ${st.judges.includes(j) ? "checked" : ""}> ${j}</label>`).join("")}</div>
       <p class="muted small">只有勾选的评委的分数计入成绩。</p>
       <button class="primary" id="s-save">保存设置</button>
     </div>
@@ -944,7 +952,7 @@ function viewSettings(v){
         <h2>账号密码</h2>
         <p class="muted small" style="margin-top:0">为任一账号设置新密码。已修改过的账号标注“已改”。</p>
         <div class="row">
-          <select id="p-id">${CONFIG.JUDGES.map(j => `<option value="${j}">评委 ${j}${S.passwords[j] ? "（已改）" : ""}</option>`).join("")}<option value="admin">总控 admin${S.passwords.admin ? "（已改）" : ""}</option></select>
+          <select id="p-id">${ALL_JUDGES.map(j => `<option value="${j}">评委 ${j}${S.passwords[j] ? "（已改）" : ""}</option>`).join("")}<option value="admin">总控 admin${S.passwords.admin ? "（已改）" : ""}</option></select>
           <input id="p-pw" type="text" placeholder="新密码（至少4位）" style="width:160px">
           <button id="p-save">设置</button>
           <button id="p-reset" class="ghost">恢复默认</button>
