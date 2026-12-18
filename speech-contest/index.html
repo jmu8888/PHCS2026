@@ -315,7 +315,7 @@ function toast(msg, isErr){
   const t = $("#toast"); t.textContent = msg; t.className = "show" + (isErr ? " err" : "");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "", 2600);
 }
-function modal(title, bodyHtml, buttons){
+function modal(title, bodyHtml, buttons, onOpen){
   return new Promise(resolve => {
     const mask = document.createElement("div"); mask.className = "mask";
     mask.innerHTML = `<div class="modal"><h3>${esc(title)}</h3><div class="mbody">${bodyHtml}</div><div class="btns"></div></div>`;
@@ -326,6 +326,7 @@ function modal(title, bodyHtml, buttons){
       btns.appendChild(el);
     });
     document.body.appendChild(mask);
+    if (onOpen) onOpen(mask);
     const first = mask.querySelector("input,textarea,select"); if (first) first.focus();
   });
 }
@@ -824,18 +825,86 @@ async function editContestant(c){
 let idSeq = 0;
 function newId(){ return "c" + Date.now().toString(36) + (idSeq++).toString(36) + Math.random().toString(36).slice(2, 5); }
 function nextOrder(){ return S.contestants.reduce((m, c) => Math.max(m, (c.order || 0) + 1), 0); }
+/* 读取 Excel（.xlsx）第一个工作表，返回二维数组。不依赖外部库：xlsx 是 zip 包，用浏览器自带的 DecompressionStream 解压 */
+async function readXlsx(buf){
+  const u8 = new Uint8Array(buf), dv = new DataView(buf), td = new TextDecoder();
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  if (eocd < 0) throw new Error("不是有效的 Excel（.xlsx）文件");
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  const files = {};
+  for (let k = 0; k < n; k++){
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    files[td.decode(u8.subarray(p + 46, p + 46 + nlen))] = {method, csize, off};
+    p += 46 + nlen + elen + clen;
+  }
+  const read = async name => {
+    const f = files[name]; if (!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const data = u8.subarray(start, start + f.csize);
+    if (f.method === 0) return td.decode(data);
+    if (typeof DecompressionStream === "undefined") throw new Error("此浏览器不支持读取 Excel，请改用复制粘贴");
+    return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  };
+  const xml = s => new DOMParser().parseFromString(s, "application/xml");
+  // 找到第一个工作表
+  let sheetPath = "xl/worksheets/sheet1.xml";
+  try {
+    const wb = xml(await read("xl/workbook.xml")), rels = xml(await read("xl/_rels/workbook.xml.rels"));
+    const rid = wb.getElementsByTagName("sheet")[0].getAttribute("r:id");
+    const rel = [...rels.getElementsByTagName("Relationship")].find(r => r.getAttribute("Id") === rid);
+    if (rel){ const tg = rel.getAttribute("Target"); sheetPath = tg.startsWith("/") ? tg.slice(1) : "xl/" + tg.replace(/^\.\//, ""); }
+  } catch(e){}
+  const ssx = await read("xl/sharedStrings.xml");
+  const shared = ssx ? [...xml(ssx).getElementsByTagName("si")].map(si => [...si.getElementsByTagName("t")].map(x => x.textContent).join("")) : [];
+  const sx = await read(sheetPath);
+  if (!sx) throw new Error("Excel 中没有找到工作表");
+  const colIdx = ref => { let c = 0; for (const ch of ref.replace(/\d+/g, "")) c = c * 26 + (ch.charCodeAt(0) - 64); return c - 1; };
+  return [...xml(sx).getElementsByTagName("row")].map(row => {
+    const out = [];
+    for (const c of row.getElementsByTagName("c")){
+      const tp = c.getAttribute("t"), v = c.getElementsByTagName("v")[0];
+      let val = "";
+      if (tp === "s") val = shared[+(v && v.textContent)] ?? "";
+      else if (tp === "inlineStr") val = [...c.getElementsByTagName("t")].map(x => x.textContent).join("");
+      else if (v) val = tp === "str" || isNaN(+v.textContent) ? v.textContent : String(+v.textContent);
+      out[colIdx(c.getAttribute("r") || "A")] = String(val).trim();
+    }
+    return Array.from(out, x => x ?? "");
+  });
+}
 async function bulkImport(){
-  const text = await modal("批量导入选手", `
-    <p class="small muted" style="margin-top:0">每行一位选手，字段用逗号或 Tab 分隔：<b>抽签号, 姓名, 组别, 学校, 题目</b>（学校、题目可省略）。组别可只写字母 A/B/C/D。可直接从 Excel 复制粘贴。</p>
-    <textarea id="bulk" placeholder="1, 张小明, A, 光华中文学校, 我的家&#10;2, 李华, A, 新苗中文学校, 我爱过春节"></textarea>`,
-    [{label:"取消", value:null}, {label:"导入", cls:"primary", value: m => m.querySelector("#bulk").value}]);
-  if (!text) return;
-  const rows = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => l.split(/\t|,|，/).map(x => x.trim()));
+  const res = await modal("批量导入选手", `
+    <p class="small muted" style="margin-top:0">可以直接<b>选择 Excel 文件</b>（用“选手名单模板.xlsx”的格式），也可以从 Excel 复制后粘贴到下面。列顺序：<b>抽签号, 姓名, 组别, 学校, 题目</b>（姓名、学校、题目可留空；组别可只写 A/B/C/D）。标题行会自动跳过。</p>
+    <div class="row" style="margin-bottom:8px"><input type="file" id="bulk-file" accept=".xlsx,.csv,.txt"><span class="muted small" id="bulk-info"></span></div>
+    <textarea id="bulk" placeholder="1, 张小明, A, 光华中文学校, 我的家&#10;2, 李华, A, 新苗中文学校, 我爱过春节"></textarea>
+    <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="bulk-replace" ${S.contestants.length ? "checked" : ""}> 导入前清空现有的 ${S.contestants.length} 位选手和全部评分（保留系统设置和密码）</label>`,
+    [{label:"取消", value:null}, {label:"导入", cls:"primary", value: m => ({text: m.querySelector("#bulk").value, replace: m.querySelector("#bulk-replace").checked})}],
+    m => m.querySelector("#bulk-file").addEventListener("change", async ev => {
+      const f = ev.target.files[0]; if (!f) return;
+      const info = m.querySelector("#bulk-info");
+      try {
+        let rows;
+        if (/\.xlsx$/i.test(f.name)) rows = await readXlsx(await f.arrayBuffer());
+        else rows = (await f.text()).replace(/^\ufeff/, "").split(/\r?\n/).map(l => l.split(/\t|,/));
+        rows = rows.filter(r => r.some(x => String(x || "").trim()));
+        m.querySelector("#bulk").value = rows.map(r => r.map(x => String(x || "").replace(/[\t\r\n]/g, " ")).join("\t")).join("\n");
+        info.textContent = `已读取 ${f.name}，共 ${rows.length} 行，请核对后点“导入”`;
+      } catch(e){ info.textContent = "读取失败：" + e.message; }
+    }));
+  if (!res || !res.text.trim()) return;
+  const rows = res.text.split(/\r?\n/).filter(l => l.trim()).map(l => l.split(/\t|,|，/).map(x => x.trim()));
   // 姓名可以留空（只有抽签号和组别），比赛时再补；标题行自动跳过
   const list = rows.filter(r => (r[0] || r[1]) && !/^(抽签号|编号|序号)$/.test(r[0]) && !/^姓名$/.test(r[1] || ""));
   if (!list.length){ toast("没有识别到有效的行", true); return; }
-  let ord = nextOrder();
-  act(() => Promise.all(list.map(r => Store.put("contestants/" + newId(), {no:r[0] || "", name:r[1] || "", group:matchGroup(r[2]), school:r[3] || "", topic:r.slice(4).join("，") || "", status:"pending", order: ord++}))), `已导入 ${list.length} 位选手`);
+  if (res.replace && S.contestants.length && !(await confirmBox("清空后导入", `将删除现有的 ${S.contestants.length} 位选手和全部评分，再导入 ${list.length} 位新选手。此操作无法撤销，确定吗？`, "清空并导入", true))) return;
+  let ord = res.replace ? 0 : nextOrder();
+  act(async () => {
+    if (res.replace){ await Store.del("contestants"); await Store.del("scores"); }
+    const data = {};
+    for (const r of list) data[newId()] = {no:r[0] || "", name:r[1] || "", group:matchGroup(r[2]), school:r[3] || "", topic:r.slice(4).join("，") || "", status:"pending", order: ord++};
+    await Promise.all(Object.entries(data).map(([id, c]) => Store.put("contestants/" + id, c)));
+  }, `已导入 ${list.length} 位选手`);
 }
 
 /* ---- 评分进度（总控可见所有评委分数） ---- */
@@ -1016,6 +1085,7 @@ function viewSettings(v){
           <button id="d-export">备份数据(JSON)</button>
           <button id="d-import">从备份恢复</button>
           <button id="d-clear-scores" class="danger">清空全部评分</button>
+          <button id="d-clear-cs" class="danger">清空选手名单</button>
           <button id="d-clear-all" class="danger">清空全部数据</button>
         </div>
       </div>
@@ -1061,6 +1131,7 @@ function viewSettings(v){
   });
   const typed = (title, word) => modal(title, `<p>此操作无法撤销，建议先“备份数据”。请输入 <b>${word}</b> 确认：</p><input id="cf" style="width:100%">`,
     [{label:"取消", value:false}, {label:"确认", cls:"primary", value: m => m.querySelector("#cf").value.trim() === word}]);
+  $("#d-clear-cs").addEventListener("click", async () => { if (await typed("清空选手名单（含评分，保留设置和密码）", "清空选手")) act(async () => { await Store.del("contestants"); await Store.del("scores"); }, "选手名单和评分已清空"); });
   $("#d-clear-scores").addEventListener("click", async () => { if (await typed("清空全部评分", "清空评分")) act(() => Store.del("scores"), "评分已清空"); });
   $("#d-clear-all").addEventListener("click", async () => { if (await typed("清空全部数据", "清空全部")) act(() => Store.put("", null), "数据已清空"); });
 }
