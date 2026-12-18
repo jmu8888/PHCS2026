@@ -303,6 +303,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const r2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
 const f2 = x => (x == null || isNaN(x)) ? "—" : r2(x).toFixed(2);
 const fmtNum = x => (x == null || x === "") ? "" : (Number.isInteger(+x) ? String(+x) : String(+x));
+const DEFAULT_SEC = 180;   // 实际用时未填写时默认 3:00
+const durOf = c => (c.durationSec == null || c.durationSec === "") ? DEFAULT_SEC : c.durationSec;
 function fmtTime(sec){ if (sec == null || sec === "") return ""; sec = Math.round(+sec); return Math.floor(sec/60) + ":" + String(sec%60).padStart(2,"0"); }
 function parseTime(s){
   s = String(s || "").trim().replace("：", ":");
@@ -377,7 +379,7 @@ function computeContestant(c, scoresAll, st){
   res.itemSum = {};
   for (const it of ITEMS) res.itemSum[it.key] = kept.reduce((a, r) => a + (+r.s[it.key] || 0), 0);
   res.sumTotal = kept.reduce((a, r) => a + r.total, 0);
-  res.ded = timeDeduction(c.durationSec, st);
+  res.ded = timeDeduction(durOf(c), st);
   res.penalty = Math.max(0, +c.penalty || 0);
   res.final = r2(res.sumTotal - res.ded - res.penalty);
   return res;
@@ -735,12 +737,12 @@ function viewRun(v){
       <tr><th>顺序</th><th>抽签号</th><th>姓名</th><th>组别</th><th>学校</th><th>题目</th><th class="c">已提交</th><th class="c">实际用时</th><th class="c">时间扣分</th><th class="c">其他罚分</th><th class="noprint"></th></tr>
       ${S.contestants.map((c, i) => {
         if (!inGroup(c)) return "";
-        const n = submittedCount(c.id), ded = timeDeduction(c.durationSec, st);
+        const n = submittedCount(c.id), ded = timeDeduction(durOf(c), st);
         return `<tr data-cid="${esc(c.id)}" class="${openNow && openNow.id === c.id ? "curow" : ""}">
           <td class="c">${i + 1}</td><td>${esc(c.no)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.group || "")}</td><td class="small">${esc(c.school || "")}</td><td class="small">${esc(c.topic || "")}</td>
           <td class="c">${n}/${J}</td>
-          <td class="c"><input class="timein" data-a="time" value="${fmtTime(c.durationSec)}" placeholder="m:ss"></td>
-          <td class="c">${c.durationSec == null ? "—" : ded ? `<b style="color:var(--red)">−${ded}</b>` : "0"}</td>
+          <td class="c"><input class="timein" data-a="time" value="${fmtTime(durOf(c))}" placeholder="3:00"></td>
+          <td class="c">${ded ? `<b style="color:var(--red)">−${ded}</b>` : "0"}</td>
           <td class="c"><input class="timein" data-a="pen" value="${c.penalty ? fmtNum(c.penalty) : ""}" placeholder="0" title="${esc(c.penaltyNote || "")}" style="width:60px"></td>
           <td class="noprint" style="white-space:nowrap">
             <button class="small" data-a="up" ${i === 0 ? "disabled" : ""}>↑</button><button class="small" data-a="down" ${i === S.contestants.length - 1 ? "disabled" : ""}>↓</button>
@@ -766,8 +768,8 @@ function viewRun(v){
       if (a === "time"){
         el.addEventListener("change", () => {
           const sec = parseTime(el.value);
-          if (Number.isNaN(sec)){ toast("用时格式不正确，请输入如 5:12", true); el.value = fmtTime(c.durationSec); return; }
-          act(() => Store.put(`contestants/${cid}/durationSec`, sec), sec == null ? "已清除用时" : `已记录用时 ${fmtTime(sec)}`);
+          if (Number.isNaN(sec)){ toast("用时格式不正确，请输入如 5:12", true); el.value = fmtTime(durOf(c)); return; }
+          act(() => Store.put(`contestants/${cid}/durationSec`, sec), sec == null ? "已恢复默认用时 3:00" : `已记录用时 ${fmtTime(sec)}`);
         });
         el.addEventListener("keydown", e => { if (e.key === "Enter") el.blur(); });
         return;
@@ -981,7 +983,7 @@ function viewTable(v){
             return `<td class="num ${dropped ? "drop" : ""}">${fmtNum(r2(rec.total))}</td>`; }).join("")}
           <td class="c">${res.n ? res.kept + "/" + res.n : 0}</td><td class="num">${res.sumTotal == null ? "—" : fmtNum(r2(res.sumTotal))}</td>
           ${ITEMS.map(it => `<td class="num small">${res.itemSum ? fmtNum(r2(res.itemSum[it.key])) : "—"}</td>`).join("")}
-          <td class="c">${fmtTime(c.durationSec) || "—"}</td>
+          <td class="c">${fmtTime(durOf(c))}</td>
           <td class="num">${res.ded ? "−" + res.ded : "0"}</td>
           <td class="num" title="${esc(c.penaltyNote || "")}">${res.penalty ? "−" + fmtNum(res.penalty) : "0"}</td>
           <td class="num final">${f2(res.final)}</td></tr>`; }).join("") || `<tr><td colspan="30" class="muted">暂无数据</td></tr>`}
@@ -1002,7 +1004,7 @@ function exportCsv(){
       ...J.map(j => { const r = res.recs.find(q => q.jid === j); return r ? r2(r.total) : ""; }),
       res.n, res.dropHi || "", res.dropLo || "", res.sumTotal == null ? "" : r2(res.sumTotal),
       ...ITEMS.map(it => res.itemSum ? r2(res.itemSum[it.key]) : ""),
-      fmtTime(c.durationSec), res.ded || 0, res.penalty || 0, c.penaltyNote || "", res.final == null ? "" : res.final.toFixed(2)]);
+      fmtTime(durOf(c)), res.ded || 0, res.penalty || 0, c.penaltyNote || "", res.final == null ? "" : res.final.toFixed(2)]);
   }
   const csv = "\ufeff" + lines.map(l => l.map(x => { x = String(x ?? ""); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; }).join(",")).join("\r\n");
   download(`${st.title}-得分总表.csv`, csv, "text/csv;charset=utf-8");
