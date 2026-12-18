@@ -763,7 +763,6 @@ function viewRun(v){
       <h2 style="margin:0">选手与赛程</h2>
       <div class="row">
         ${groupSelect()}
-        <button class="small" id="b-openall">${S.groupFilter ? "本组" : "全部"}开放评分</button>
         <button class="small" id="b-closeall">${S.groupFilter ? "本组" : "全部"}结束评分</button>
         <button class="small primary" id="b-add">＋ 添加选手</button>
         <button class="small" id="b-bulk">批量导入</button>
@@ -793,7 +792,8 @@ function viewRun(v){
   $("#b-add").addEventListener("click", () => editContestant(null));
   $("#b-bulk").addEventListener("click", bulkImport);
   bindGroupSelect();
-  $("#b-openall").addEventListener("click", async () => { if (await confirmBox("全部开放评分", "所有“未开始”的选手都将开放评分（已结束的不变）。", "开放")) act(() => Promise.all(S.contestants.filter(c => inGroup(c) && c.status !== "open" && c.status !== "closed").map(c => Store.put(`contestants/${c.id}/status`, "open"))), "已全部开放"); });
+  // “全部/本组开放评分”按钮已隐藏：选手需逐个开放
+  $("#b-openall") && $("#b-openall").addEventListener("click", async () => { if (await confirmBox("全部开放评分", "所有“未开始”的选手都将开放评分（已结束的不变）。", "开放")) act(() => Promise.all(S.contestants.filter(c => inGroup(c) && c.status !== "open" && c.status !== "closed").map(c => Store.put(`contestants/${c.id}/status`, "open"))), "已全部开放"); });
   $("#b-closeall").addEventListener("click", async () => { if (await confirmBox("全部结束评分", "所有“评分中”的选手都将结束评分，未提交的评委将不能再提交。", "结束")) act(() => Promise.all(S.contestants.filter(c => inGroup(c) && c.status === "open").map(c => Store.put(`contestants/${c.id}/status`, "closed"))), "已全部结束"); });
   v.querySelectorAll("tr[data-cid]").forEach(tr => {
     const cid = tr.dataset.cid, c = S.contestants.find(x => x.id === cid);
