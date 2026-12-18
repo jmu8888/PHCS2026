@@ -99,8 +99,9 @@ tr.curow td{background:#ecfdf5}
 
 /* admin */
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
-.tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:10px 14px;color:var(--muted)}
-.tabs button.on{color:var(--red-d);border-bottom-color:var(--red);font-weight:600}
+.tabs button[data-t]{border:none;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:10px 14px;color:var(--muted)}
+.tabs button[data-t].on{color:var(--red-d);border-bottom-color:var(--red);font-weight:600}
+.tabs .tabact{display:flex;gap:6px;align-items:center;margin-left:8px}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:middle}
 th{background:#faf9f7;font-weight:600;font-size:13px;color:#374151;white-space:nowrap}
@@ -666,10 +667,13 @@ function renderAdmin(full, force){
     S.lastSig = "";
   }
   if (!$("#tabs").children.length){
-    $("#tabs").innerHTML = TABS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join("");
-    $("#tabs").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { S.tab = b.dataset.t; S.lastSig = ""; renderAdmin(false, true); }));
+    $("#tabs").innerHTML = TABS.map(([k, n]) => `<button data-t="${k}">${n}</button>`).join("")
+      + `<span class="tabact"><button class="small primary" id="b-add">＋ 添加选手</button><button class="small" id="b-bulk">批量导入</button></span>`;
+    $("#b-add").addEventListener("click", () => editContestant(null));
+    $("#b-bulk").addEventListener("click", bulkImport);
+    $("#tabs").querySelectorAll("button[data-t]").forEach(b => b.addEventListener("click", () => { S.tab = b.dataset.t; S.lastSig = ""; renderAdmin(false, true); }));
   }
-  $("#tabs").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === S.tab));
+  $("#tabs").querySelectorAll("button[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === S.tab));
   const sig = S.tab + "|" + JSON.stringify([S.settings, S.contestants, S.scores, Object.keys(S.passwords)]) + "|" + S.groupFilter;
   if (!full && sig === S.lastSig) return;
   if (!full && !force && adminBusy()) return;    // 正在输入时不打断（主动切换组别/标签时除外）
@@ -719,12 +723,14 @@ function viewRun(v){
           <option value="">（无，全部关闭）</option>
           ${S.contestants.filter(inGroup).map(c => `<option value="${esc(c.id)}" ${openNow && openNow.id === c.id ? "selected" : ""}>${esc(c.no)}${c.name ? " " + esc(c.name) : ""}　（已提交 ${submittedCount(c.id)}/${J}）</option>`).join("")}
         </select></span>
-        <button class="small primary" id="b-add">＋ 添加选手</button>
-        <button class="small" id="b-bulk">批量导入</button>
       </div>
     </div>
-    <p class="muted small" style="margin:0 0 6px">在“当前选手”下拉框里选中的选手进入评分状态，其他选手一律关闭；每位评委只能看到这一位当前选手。</p>
-    <p class="muted small" style="margin:0 0 8px">实际用时（计时员记录）输入格式如 2:45，系统自动计算时间扣分：${esc(timeRuleText(st))}。“其他罚分”用于组委会认定的其他扣分。</p>
+    <div class="pendrow" style="margin:0 0 8px;font-size:15px"><b>尚未提交：</b>${(() => {
+      if (!openNow) return `<span class="muted">（没有当前选手）</span>`;
+      const left = st.judges.filter(j => !S.scores?.[j]?.[openNow.id]?.submitted);
+      return left.length ? `<b style="color:var(--red)">${left.map(esc).join("、")}</b>　<span class="muted small">（选手 ${esc(openNow.no)}，已提交 ${J - left.length}/${J}）</span>`
+                         : `<b style="color:var(--ok)">全部评委已提交</b>　<span class="muted small">（选手 ${esc(openNow.no)}）</span>`;
+    })()}</div>
     <div class="tscroll"><table>
       <tr><th>顺序</th><th>抽签号</th><th>姓名</th><th>组别</th><th>学校</th><th>题目</th><th class="c">已提交</th><th class="c">实际用时</th><th class="c">时间扣分</th><th class="c">其他罚分</th><th class="noprint"></th></tr>
       ${S.contestants.map((c, i) => {
@@ -742,8 +748,6 @@ function viewRun(v){
         </tr>`; }).join("") || `<tr><td colspan="11" class="muted">还没有选手，请点击“添加选手”或“批量导入”。</td></tr>`}
     </table></div>
   </div>`;
-  $("#b-add").addEventListener("click", () => editContestant(null));
-  $("#b-bulk").addEventListener("click", bulkImport);
   bindGroupSelect();
   $("#cursel").addEventListener("change", e => setCurrent(e.target.value, e.target));
   v.querySelectorAll("tr[data-cid]").forEach(tr => {
