@@ -118,6 +118,7 @@ td.c,th.c{text-align:center}
 .award{font-weight:600}
 .aw1{color:#b45309}.aw2{color:#475569}.aw3{color:#9a3412}
 .timein{width:78px;text-align:center}
+.timein:disabled{background:#f3f4f6;color:#9ca3af;cursor:not-allowed}
 .kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:130px}
 .kpi .v{font-size:22px;font-weight:700}
@@ -738,12 +739,13 @@ function viewRun(v){
       ${S.contestants.map((c, i) => {
         if (!inGroup(c)) return "";
         const n = submittedCount(c.id), ded = timeDeduction(durOf(c), st);
+        const lock = !(openNow && openNow.id === c.id) ? `disabled title="只能修改当前选手"` : "";
         return `<tr data-cid="${esc(c.id)}" class="${openNow && openNow.id === c.id ? "curow" : ""}">
           <td class="c">${i + 1}</td><td>${esc(c.no)}</td><td><b>${esc(c.name)}</b></td><td>${esc(c.group || "")}</td><td class="small">${esc(c.school || "")}</td><td class="small">${esc(c.topic || "")}</td>
           <td class="c">${n}/${J}</td>
-          <td class="c"><input class="timein" data-a="time" value="${fmtTime(durOf(c))}" placeholder="3:00"></td>
+          <td class="c"><input class="timein" data-a="time" value="${fmtTime(durOf(c))}" placeholder="3:00" ${lock}></td>
           <td class="c">${ded ? `<b style="color:var(--red)">−${ded}</b>` : "0"}</td>
-          <td class="c"><input class="timein" data-a="pen" value="${c.penalty ? fmtNum(c.penalty) : ""}" placeholder="0" title="${esc(c.penaltyNote || "")}" style="width:60px"></td>
+          <td class="c"><input class="timein" data-a="pen" value="${c.penalty ? fmtNum(c.penalty) : ""}" placeholder="0" ${lock || `title="${esc(c.penaltyNote || "")}"`} style="width:60px"></td>
           <td class="noprint" style="white-space:nowrap">
             <button class="small" data-a="up" ${i === 0 ? "disabled" : ""}>↑</button><button class="small" data-a="down" ${i === S.contestants.length - 1 ? "disabled" : ""}>↓</button>
             <button class="small" data-a="edit">编辑</button></td>
