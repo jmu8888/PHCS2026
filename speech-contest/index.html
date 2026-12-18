@@ -87,6 +87,12 @@ h1,h2,h3{margin:0}
 details.rules summary{cursor:pointer;font-weight:600}
 details.rules ul{margin:8px 0 0;padding-left:20px;font-size:13px;color:#374151}
 
+.jpick{padding:12px 14px}
+.jpick-row{display:flex;gap:10px;flex-wrap:wrap}
+.jpick-row label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px;min-width:140px}
+.jpick-row label.grow{flex:1;min-width:200px}
+.jpick-row select{font-size:17px;padding:9px 10px;color:var(--ink)}
+
 /* admin */
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
 .tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:transparent;padding:10px 14px;color:var(--muted)}
@@ -129,6 +135,8 @@ td.c,th.c{text-align:center}
 
 @media (max-width:820px){
   .jlayout{grid-template-columns:1fr}
+  .topbar h1 + .sub{display:none}
+  .topbar h1{font-size:16px}
   .grid2{grid-template-columns:1fr}
   .wrap{padding:12px}
   .form-grid{grid-template-columns:1fr}
@@ -418,6 +426,7 @@ const S = {
   passwords: {},
   online: true,
   sel: null,             // 评委当前选中的选手
+  jgroup: null,          // 评委当前选择的组别
   tab: "run",
   groupFilter: "",
   lastSig: ""
@@ -460,7 +469,7 @@ function renderLogin(msg){
   $("#lg-go").addEventListener("click", go);
   $("#lg-pw").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
 }
-function logout(){ S.user = null; S.sel = null; sessionSave(); stopPolling(); renderLogin(); }
+function logout(){ S.user = null; S.sel = null; S.jgroup = null; sessionSave(); stopPolling(); renderLogin(); }
 
 /* ---------------- 轮询同步 ---------------- */
 let pollTimer = null;
@@ -523,46 +532,77 @@ function myStatus(cid){ const r = myRec(cid); return !r ? "none" : r.submitted ?
 const statusBadge = st => st === "open" ? `<span class="badge b-open">评分中</span>` : st === "closed" ? `<span class="badge b-closed">已结束</span>` : `<span class="badge b-pending">未开始</span>`;
 const myBadge = s => s === "sub" ? `<span class="badge b-sub">已提交</span>` : s === "draft" ? `<span class="badge b-draft">草稿</span>` : "";
 
+/* 评委端布局：顶部两个下拉框（组别 → 选手），下面是评分表；手机上也一眼可见 */
+const cGroup = c => c.group || "（未分组）";
+function judgeGroups(){ const used = new Set(S.contestants.map(cGroup)); return groupOrder(S.settings).filter(g => used.has(g)).concat([...used].filter(g => !groupOrder(S.settings).includes(g))); }
+const inJGroup = () => S.contestants.filter(c => cGroup(c) === S.jgroup);
+// 下一位：同组中当前选手之后、已开放且未提交的；没有就取同组的下一位
+function nextInGroup(curId){
+  const list = inJGroup(), i = list.findIndex(c => c.id === curId);
+  const after = list.slice(i + 1).concat(list.slice(0, Math.max(i, 0)));
+  return after.find(c => c.status === "open" && myStatus(c.id) !== "sub") || list[i + 1] || null;
+}
 function renderJudge(full){
   const inJudges = S.settings.judges.includes(S.user.id);
   if (full || !$("#jroot")){
     $("#app").innerHTML = topbar("评委 " + S.user.id) + `
-    <div class="wrap" id="jroot">
+    <div class="wrap" id="jroot" style="max-width:860px">
       ${inJudges ? "" : `<div class="notice">您（评委 ${esc(S.user.id)}）不在本场评委名单中，评分不计入成绩。如有疑问请联系总控。</div>`}
-      <div class="jlayout">
-        <div>
-          <div class="card" style="padding:12px">
-            <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>选手列表</b><span class="muted small" id="jprog"></span></div>
-            <div class="clist" id="clist"></div>
-          </div>
-          <div class="card"><details class="rules"><summary>评分须知</summary><ul>${RULES.map(r => `<li>${esc(r)}</li>`).join("")}</ul></details></div>
+      <div class="card jpick">
+        <div class="jpick-row">
+          <label>组别<select id="jg"></select></label>
+          <label class="grow">选手<select id="jc"></select></label>
         </div>
-        <div id="jform"></div>
+        <div class="muted small" id="jprog" style="margin-top:6px"></div>
       </div>
+      <div id="jform"></div>
+      <div class="card"><details class="rules"><summary>评分须知</summary><ul>${RULES.map(r => `<li>${esc(r)}</li>`).join("")}</ul></details></div>
     </div>`;
     $("#btn-logout").addEventListener("click", logout);
-    formSig = "";
+    $("#jg").addEventListener("change", () => {
+      S.jgroup = $("#jg").value;
+      const list = inJGroup();
+      const pick = list.find(c => c.status === "open" && myStatus(c.id) !== "sub") || list[0];
+      S.sel = pick ? pick.id : null; formSig = ""; pickSig = "";
+      renderJudgeList(); renderJudgeForm(); window.scrollTo(0, 0);
+    });
+    $("#jc").addEventListener("change", () => { S.sel = $("#jc").value; formSig = ""; pickSig = ""; renderJudgeList(); renderJudgeForm(); });
+    formSig = ""; pickSig = "";
   }
-  // 自动选中：当前选中项不存在时，优先选择“评分中”且未提交的选手
-  if (!S.sel || !S.contestants.find(c => c.id === S.sel)){
-    const open = S.contestants.find(c => c.status === "open" && myStatus(c.id) !== "sub") || S.contestants.find(c => c.status === "open") || S.contestants[0];
-    S.sel = open ? open.id : null;
+  const groups = judgeGroups();
+  if (!S.jgroup || !groups.includes(S.jgroup)){
+    const first = S.contestants.find(c => c.status === "open" && myStatus(c.id) !== "sub") || S.contestants.find(c => c.status === "open") || S.contestants[0];
+    S.jgroup = first ? cGroup(first) : null;
+  }
+  const cur = S.contestants.find(c => c.id === S.sel);
+  if (!cur || cGroup(cur) !== S.jgroup){
+    const list = inJGroup();
+    const pick = list.find(c => c.status === "open" && myStatus(c.id) !== "sub") || list.find(c => c.status === "open") || list[0];
+    S.sel = pick ? pick.id : null; formSig = "";
+  } else if (myStatus(cur.id) === "sub" || cur.status === "pending"){
+    // 当前选手已提交或尚未开始时，总控一开放下一位，自动跳过去
+    const nx = inJGroup().find(c => c.status === "open" && myStatus(c.id) !== "sub");
+    if (nx && nx.id !== cur.id){ S.sel = nx.id; formSig = ""; }
   }
   renderJudgeList();
   renderJudgeForm();
   setOnline(S.online);
 }
+let pickSig = "";
 function renderJudgeList(){
-  const el = $("#clist"); if (!el) return;
-  if (!S.contestants.length){ el.innerHTML = `<div class="muted small">总控尚未添加选手。</div>`; $("#jprog").textContent = ""; return; }
-  const done = S.contestants.filter(c => myStatus(c.id) === "sub").length;
-  $("#jprog").textContent = `已提交 ${done}/${S.contestants.length}`;
-  el.innerHTML = S.contestants.map(c => `
-    <button class="citem ${c.id === S.sel ? "sel" : ""}" data-cid="${esc(c.id)}">
-      <div class="nm">${esc(c.no)}　${esc(c.name)}</div>
-      <div class="meta">${c.group ? `<span class="badge">${esc(c.group)}</span>` : ""}${statusBadge(c.status)}${myBadge(myStatus(c.id))}</div>
-    </button>`).join("");
-  el.querySelectorAll(".citem").forEach(b => b.addEventListener("click", () => { S.sel = b.dataset.cid; formSig = ""; renderJudgeList(); renderJudgeForm(); }));
+  const jg = $("#jg"), jc = $("#jc"); if (!jg || !jc) return;
+  if (!S.contestants.length){ jg.innerHTML = ""; jc.innerHTML = `<option>总控尚未添加选手</option>`; $("#jprog").textContent = ""; pickSig = ""; return; }
+  const groups = judgeGroups(), list = inJGroup();
+  const mark = c => myStatus(c.id) === "sub" ? "✓ 已提交" : c.status === "open" ? (myStatus(c.id) === "draft" ? "● 评分中（草稿）" : "● 评分中") : c.status === "closed" ? "已结束" : "未开始";
+  const sig = JSON.stringify([groups, S.jgroup, S.sel, list.map(c => [c.id, c.no, c.name, mark(c)])]);
+  const done = list.filter(c => myStatus(c.id) === "sub").length;
+  $("#jprog").textContent = `本组已提交 ${done}/${list.length}　·　全部已提交 ${S.contestants.filter(c => myStatus(c.id) === "sub").length}/${S.contestants.length}`;
+  if (sig === pickSig) return;
+  // 评委正在操作下拉框时不重建，避免手机上的选择框被关掉
+  if (document.activeElement === jg || document.activeElement === jc) return;
+  pickSig = sig;
+  jg.innerHTML = groups.map(g => `<option value="${esc(g)}" ${g === S.jgroup ? "selected" : ""}>${esc(g)}</option>`).join("");
+  jc.innerHTML = list.map(c => `<option value="${esc(c.id)}" ${c.id === S.sel ? "selected" : ""}>${esc(c.no)}${c.name ? " " + esc(c.name) : ""}　${mark(c)}</option>`).join("");
 }
 function renderJudgeForm(){
   const box = $("#jform"); if (!box) return;
@@ -657,10 +697,10 @@ async function submitScore(c){
     await Store.put(`scores/${S.user.id}/${c.id}`, rec);
     S.scores[c.id] = rec; formSig = "";
     toast("已提交");
-    // 自动跳到下一位“评分中”且未提交的选手
-    const next = S.contestants.find(x => x.status === "open" && myStatus(x.id) !== "sub");
+    // 完成后跳到同组的下一位选手
+    const next = nextInGroup(c.id);
     if (next) S.sel = next.id;
-    renderJudgeList(); renderJudgeForm();
+    pickSig = ""; renderJudgeList(); renderJudgeForm(); window.scrollTo(0, 0);
   } catch(e){ toast("提交失败：" + e.message + "，请重试", true); }
 }
 
