@@ -949,7 +949,7 @@ function viewResult(v){
         ${Object.keys(groups).length > 1 || g !== "（未分组）" ? `<h3>${esc(g)}</h3>` : ""}
         <table>
           <tr><th class="c" style="width:70px">名次</th><th>奖项</th><th>抽签号</th><th>姓名</th><th>学校</th><th>题目</th><th class="num">最终成绩</th></tr>
-          ${groups[g].map(x => `<tr><td class="c rank">${x.rank ?? "—"}</td><td class="award aw${x.awardIdx || 0}">${esc(x.award || "")}</td><td>${esc(x.c.no)}</td><td><b>${esc(x.c.name)}</b></td><td class="small">${esc(x.c.school || "")}</td><td class="small">${esc(x.c.topic || "")}</td><td class="num final">${f2(x.res.final)}</td></tr>`).join("")}
+          ${groups[g].map(x => `<tr><td class="c rank">${x.rank ?? "—"}</td><td class="award aw${x.awardIdx || 0}">${esc(x.award || "")}${x.tied ? '<span class="muted small">（并列）</span>' : ""}</td><td>${esc(x.c.no)}</td><td><b>${esc(x.c.name)}</b></td><td class="small">${esc(x.c.school || "")}</td><td class="small">${esc(x.c.topic || "")}</td><td class="num final">${f2(x.res.final)}</td></tr>`).join("")}
         </table>
       </div>`).join("") || `<p class="muted">暂无数据</p>`}
     <p class="muted small">名次按最终成绩排列，每个组别分别评奖；同分依次比较“演讲内容”“中文语言”“声音与演讲技巧”“感染力与整体表现”，仍相同标为并列，由评委会讨论决定。奖项名额可在“系统设置”中调整。</p>
