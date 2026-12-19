@@ -1138,7 +1138,14 @@ function viewSettings(v){
   const typed = (title, word) => modal(title, `<p>此操作无法撤销，建议先“备份数据”。请输入 <b>${word}</b> 确认：</p><input id="cf" style="width:100%">`,
     [{label:"取消", value:false}, {label:"确认", cls:"primary", value: m => m.querySelector("#cf").value.trim() === word}]);
   $("#d-clear-cs").addEventListener("click", async () => { if (await typed("清空选手名单（含评分，保留设置和密码）", "清空选手")) act(async () => { await Store.del("contestants"); await Store.del("scores"); }, "选手名单和评分已清空"); });
-  $("#d-clear-scores").addEventListener("click", async () => { if (await typed("清空全部评分", "清空评分")) act(() => Store.del("scores"), "评分已清空"); });
+  $("#d-clear-scores").addEventListener("click", async () => {
+    if (!(await typed("清空全部评分（含实际用时和其他罚分，保留选手名单）", "清空评分"))) return;
+    act(async () => {
+      await Store.del("scores");
+      const cs = await Store.get("contestants") || {};
+      await Promise.all(Object.keys(cs).flatMap(id => ["durationSec", "penalty", "penaltyNote"].map(k => Store.del(`contestants/${id}/${k}`))));
+    }, "评分、实际用时和其他罚分已清空");
+  });
   $("#d-clear-all").addEventListener("click", async () => { if (await typed("清空全部数据", "清空全部")) act(() => Store.put("", null), "数据已清空"); });
 }
 
