@@ -471,14 +471,33 @@ function renderLogin(msg){
     try {
       let override = await Store.get("passwords/" + id);
       if (pwHash(id, pw) !== (override || CONFIG.DEFAULT_HASH[id])){ $("#lg-err").textContent = "账号或密码错误"; $("#lg-go").disabled = false; return; }
-      S.user = {role: id === "admin" ? "admin" : "judge", id}; sessionSave();
+      let tok = null;
+      if (id !== "admin"){
+        const ses = await Store.get("sessions/" + id);
+        if (sessionFresh(ses)){
+          $("#lg-err").textContent = `评委 ${id} 已在另一台设备上登录，同一评委号不能两人同时登录。如需换设备，请先在原设备点“退出”，或请总控在“系统设置 → 在线评委”中强制下线。`;
+          $("#lg-go").disabled = false; return;
+        }
+        tok = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        await Store.put("sessions/" + id, {tok, ts: Date.now()});
+      }
+      S.user = {role: id === "admin" ? "admin" : "judge", id, tok}; sessionSave();
       start();
     } catch(e){ $("#lg-err").textContent = "无法连接数据库：" + e.message; $("#lg-go").disabled = false; }
   };
   $("#lg-go").addEventListener("click", go);
   $("#lg-pw").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
 }
-function logout(){ S.user = null; S.sel = null; S.jgroup = null; sessionSave(); stopPolling(); renderLogin(); }
+function logout(msg){
+  const u = S.user;
+  if (u && u.role !== "admin" && u.tok && typeof msg !== "string"){
+    Store.get("sessions/" + u.id).then(ses => { if (ses && ses.tok === u.tok) return Store.del("sessions/" + u.id); }).catch(() => {});
+  }
+  S.user = null; S.sel = null; S.jgroup = null; sessionSave(); stopPolling(); renderLogin(typeof msg === "string" ? msg : "");
+}
+/* 同一评委号同一时间只允许一台设备登录：sessions/{评委号} = {tok, ts}，每次同步时刷新 ts */
+const SESSION_TTL = 20000;   // 超过 20 秒没有心跳，视为已离线
+const sessionFresh = ses => !!(ses && ses.tok && Date.now() - (+ses.ts || 0) < SESSION_TTL);
 
 /* ---------------- 轮询同步 ---------------- */
 let pollTimer = null;
@@ -491,9 +510,12 @@ async function pull(){
       S.contestants = normContestants(all.contestants);
       S.scores = all.scores || {};
       S.passwords = all.passwords || {};
+      S.sessions = all.sessions || {};
     } else {
       // 评委只读取自己的评分，看不到其他评委的分数
-      const [st, cs, mine] = await Promise.all([Store.get("settings"), Store.get("contestants"), Store.get("scores/" + S.user.id)]);
+      const [st, cs, mine, ses] = await Promise.all([Store.get("settings"), Store.get("contestants"), Store.get("scores/" + S.user.id), Store.get("sessions/" + S.user.id)]);
+      if (!ses || ses.tok !== S.user.tok){ S.kicked = true; return false; }
+      Store.put(`sessions/${S.user.id}/ts`, Date.now()).catch(() => {});
       S.settings = settingsOf(st);
       S.contestants = normContestants(cs);
       S.scores = mine || {};
@@ -508,15 +530,19 @@ function setOnline(v){
 }
 async function start(){
   stopPolling();
+  S.kicked = false;
   await pull();
+  if (S.kicked) return kickedOut();
   if (S.user.role === "admin") renderAdmin(true); else renderJudge(true);
   pollTimer = setInterval(async () => {
     if (!S.user) return;
     const ok = await pull();
+    if (S.kicked) return kickedOut();
     if (!ok) return;
     if (S.user.role === "admin") renderAdmin(false); else renderJudge(false);
   }, Store.remote() ? 3000 : 1500);
 }
+function kickedOut(){ S.kicked = false; logout(`评委 ${S.user ? S.user.id : ""} 已在其他设备登录，或已被总控强制下线，本设备已退出。`); }
 // 单机模式下，同一浏览器多个标签页之间即时刷新
 window.addEventListener("storage", e => { if (e.key === LKEY && S.user && !Store.remote()) pull().then(() => S.user.role === "admin" ? renderAdmin(false) : renderJudge(false)); });
 
@@ -677,7 +703,8 @@ function renderAdmin(full, force){
     $("#tabs").querySelectorAll("button[data-t]").forEach(b => b.addEventListener("click", () => { S.tab = b.dataset.t; S.lastSig = ""; renderAdmin(false, true); }));
   }
   $("#tabs").querySelectorAll("button[data-t]").forEach(b => b.classList.toggle("on", b.dataset.t === S.tab));
-  const sig = S.tab + "|" + JSON.stringify([S.settings, S.contestants, S.scores, Object.keys(S.passwords)]) + "|" + S.groupFilter;
+  const online = ALL_JUDGES.filter(j => sessionFresh(S.sessions?.[j]));
+  const sig = S.tab + "|" + JSON.stringify([S.settings, S.contestants, S.scores, Object.keys(S.passwords), S.tab === "settings" ? online : 0]) + "|" + S.groupFilter;
   if (!full && sig === S.lastSig) return;
   if (!full && !force && adminBusy()) return;    // 正在输入时不打断（主动切换组别/标签时除外）
   if (document.querySelector(".mask")) return;
@@ -1080,6 +1107,12 @@ function viewSettings(v){
         </div>
       </div>
       <div class="card">
+        <h2>在线评委</h2>
+        <p class="muted small" style="margin-top:0">同一评委号同一时间只能在一台设备上登录。评委要换设备而原设备无法退出时，可在这里强制下线。</p>
+        <div class="row">${(() => { const on = ALL_JUDGES.filter(j => sessionFresh(S.sessions?.[j]));
+          return on.length ? on.map(j => `<span class="jchk">评委 ${j} <button class="small danger" data-kick="${j}">强制下线</button></span>`).join("") : `<span class="muted small">目前没有评委在线</span>`; })()}</div>
+      </div>
+      <div class="card">
         <h2>数据与连接</h2>
         <p class="small" style="margin-top:0">当前模式：<b>${Store.remote() ? "联网同步" : "单机（仅本浏览器）"}</b>${Store.remote() ? `<br><span class="muted">${esc(dbUrl())} / ${esc(CONFIG.DB_ROOT)}</span>` : ""}</p>
         <div class="row" style="margin-bottom:10px">
@@ -1113,6 +1146,11 @@ function viewSettings(v){
     act(() => Store.put("passwords/" + id, pwHash(id, pw)), `已设置 ${id} 的新密码`);
     $("#p-pw").value = "";
   });
+  v.querySelectorAll("[data-kick]").forEach(b => b.addEventListener("click", async () => {
+    const j = b.dataset.kick;
+    if (await confirmBox("强制下线", `<p>确定让评委 <b>${j}</b> 下线吗？该设备会自动退出，评委可以在新设备上重新登录。已提交的评分不受影响。</p>`, "强制下线"))
+      act(() => Store.del("sessions/" + j), `评委 ${j} 已下线`);
+  }));
   $("#p-reset").addEventListener("click", () => { const id = $("#p-id").value; act(() => Store.del("passwords/" + id), `${id} 已恢复默认密码`); });
   $("#d-set").addEventListener("click", async () => {
     const u = $("#d-url").value.trim();
