@@ -777,7 +777,7 @@ function viewRun(v){
     })()}</div>
     <div class="tscroll runscroll"><table>
       <tr><th>顺序</th><th>抽签号</th><th>姓名</th><th>组别</th><th>学校</th><th>题目</th><th class="c">已提交</th><th class="c">实际用时</th><th class="c">时间扣分</th><th class="c">其他罚分</th><th class="noprint"></th></tr>
-      ${S.contestants.map((c, i) => {
+      ${S.contestants.map((c, i) => [c, i]).sort((a, b) => (openNow && b[0].id === openNow.id) - (openNow && a[0].id === openNow.id)).map(([c, i]) => {   // 当前选手显示在第一行
         if (!inGroup(c)) return "";
         const n = submittedCount(c.id), ded = timeDeduction(durOf(c), st);
         const lock = !(openNow && openNow.id === c.id) ? `disabled title="只能修改当前选手"` : "";
@@ -795,6 +795,7 @@ function viewRun(v){
   </div>`;
   bindGroupSelect();
   fitRunScroll();
+  if (openNow && S.lastOpen !== openNow.id){ S.lastOpen = openNow.id; const sc = v.querySelector(".runscroll"); if (sc) sc.scrollTop = 0; }
   $("#cursel").addEventListener("change", e => setCurrent(e.target.value, e.target));
   v.querySelectorAll("tr[data-cid]").forEach(tr => {
     const cid = tr.dataset.cid, c = S.contestants.find(x => x.id === cid);
