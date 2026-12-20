@@ -744,6 +744,7 @@ function fitRunScroll(){
 }
 window.addEventListener("resize", fitRunScroll);
 function viewRun(v){
+  const prevScroll = v.querySelector(".runscroll")?.scrollTop || 0;   // 自动刷新时保持表格滚动位置
   const st = S.settings, J = st.judges.length;
   const openNow = S.contestants.find(x => x.status === "open");   // 同一时间只允许一位选手处于“评分中”
   const inGroup = c => (!S.groupFilter || (c.group || "（未分组）") === S.groupFilter);
@@ -777,7 +778,7 @@ function viewRun(v){
     })()}</div>
     <div class="tscroll runscroll"><table>
       <tr><th>顺序</th><th>抽签号</th><th>姓名</th><th>组别</th><th>学校</th><th>题目</th><th class="c">已提交</th><th class="c">实际用时</th><th class="c">时间扣分</th><th class="c">其他罚分</th><th class="noprint"></th></tr>
-      ${S.contestants.map((c, i) => [c, i]).sort((a, b) => (openNow && b[0].id === openNow.id) - (openNow && a[0].id === openNow.id)).map(([c, i]) => {   // 当前选手显示在第一行
+      ${S.contestants.map((c, i) => {
         if (!inGroup(c)) return "";
         const n = submittedCount(c.id), ded = timeDeduction(durOf(c), st);
         const lock = !(openNow && openNow.id === c.id) ? `disabled title="只能修改当前选手"` : "";
@@ -795,7 +796,13 @@ function viewRun(v){
   </div>`;
   bindGroupSelect();
   fitRunScroll();
-  if (openNow && S.lastOpen !== openNow.id){ S.lastOpen = openNow.id; const sc = v.querySelector(".runscroll"); if (sc) sc.scrollTop = 0; }
+  { const sc = v.querySelector(".runscroll"); if (sc) sc.scrollTop = prevScroll; }
+  // 切换当前选手时，表格顺序不变，自动滚动到当前选手那一行（显示在表头下面第一行）
+  if (openNow && S.lastOpen !== openNow.id){
+    S.lastOpen = openNow.id;
+    const sc = v.querySelector(".runscroll"), row = v.querySelector("tr.curow"), th = sc && sc.querySelector("th");
+    if (sc && row) sc.scrollTop += row.getBoundingClientRect().top - sc.getBoundingClientRect().top - (th ? th.offsetHeight : 0);
+  }
   $("#cursel").addEventListener("change", e => setCurrent(e.target.value, e.target));
   v.querySelectorAll("tr[data-cid]").forEach(tr => {
     const cid = tr.dataset.cid, c = S.contestants.find(x => x.id === cid);
