@@ -108,6 +108,8 @@ th{background:#faf9f7;font-weight:600;font-size:13px;color:#374151;white-space:n
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 td.c,th.c{text-align:center}
 .tscroll{overflow-x:auto}
+.tscroll.runscroll{overflow:auto}
+.runscroll th{position:sticky;top:0;z-index:2;box-shadow:inset 0 -1px 0 var(--line)}
 .drop{text-decoration:line-through;color:#9ca3af}
 .cell{cursor:pointer;border-radius:6px;padding:2px 6px;display:inline-block;min-width:48px;text-align:center}
 .cell.sub{background:#eff6ff;color:var(--blue)}
@@ -615,8 +617,8 @@ function renderJudgeForm(){
         <div class="hd"><b>${esc(it.name)}</b><span class="mx">满分 ${it.max}</span></div>
         <div class="desc">${esc(it.desc)}</div>
         <div class="ctl">
-          <input type="range" min="0" max="${it.max}" step="0.5" data-k="${it.key}" value="${d[it.key] ?? 0}" ${editable ? "" : "disabled"} ${d[it.key] == null ? 'style="opacity:.45"' : ""}>
-          <input type="number" min="0" max="${it.max}" step="0.5" inputmode="decimal" data-k="${it.key}" value="${fmtNum(d[it.key])}" placeholder="—" ${editable ? "" : "disabled"}>
+          <input type="range" min="0" max="${it.max}" step="1" data-k="${it.key}" value="${d[it.key] ?? 0}" ${editable ? "" : "disabled"} ${d[it.key] == null ? 'style="opacity:.45"' : ""}>
+          <input type="number" min="0" max="${it.max}" step="1" inputmode="numeric" pattern="[0-9]*" data-k="${it.key}" value="${fmtNum(d[it.key])}" placeholder="—" ${editable ? "" : "disabled"}>
         </div>
       </div>`).join("")}
     </div>
@@ -632,12 +634,15 @@ function renderJudgeForm(){
     $("#jtot").textContent = fmtNum(r2(itemTotal(d)));
     const btn = $("#jsubmit"); if (btn) btn.textContent = filled === ITEMS.length ? "提交评分" : `提交评分（已填 ${filled}/${ITEMS.length}）`;
   };
+  box.querySelectorAll('#items input[type="number"]').forEach(inp => inp.addEventListener("keydown", e => {
+    if ([".", ",", "e", "E", "+", "-"].includes(e.key)) e.preventDefault();   // 只允许输入整数
+  }));
   box.querySelectorAll("#items input").forEach(inp => {
     inp.addEventListener("input", () => {
       const k = inp.dataset.k, it = ITEMS.find(x => x.key === k);
       const pair = box.querySelectorAll(`#items input[data-k="${k}"]`);
       let v = inp.value === "" ? null : +inp.value;
-      const bad = v != null && (isNaN(v) || v < 0 || v > it.max || Math.round(v * 2) !== v * 2);
+      const bad = v != null && (isNaN(v) || v < 0 || v > it.max || !Number.isInteger(v));
       pair[1].classList.toggle("bad", bad);
       if (inp.type === "range"){ pair[1].value = fmtNum(v); pair[1].classList.remove("bad"); pair[0].style.opacity = 1; }
       else if (!bad && v != null){ pair[0].value = v; pair[0].style.opacity = 1; }
@@ -668,7 +673,7 @@ async function submitScore(c){
   const d = draft[c.id] || {};
   const missing = ITEMS.filter(it => d[it.key] == null);
   if (missing.length){ toast("还有未填写的项目：" + missing.map(x => x.name).join("、"), true); return; }
-  const bad = $("#items input.bad"); if (bad){ toast("有分数超出范围，请检查", true); return; }
+  const bad = $("#items input.bad"); if (bad){ toast("有分数不正确（须为不超过满分的整数），请检查", true); return; }
   const rows = ITEMS.map(it => `<tr><td>${esc(it.name)}</td><td class="num">${fmtNum(d[it.key])} / ${it.max}</td></tr>`).join("");
   const ok = await confirmBox("确认提交评分", `<p>选手：<b>${esc(c.no)} 号</b></p><table>${rows}<tr><th>合计</th><th class="num">${fmtNum(r2(itemTotal(d)))} / 100</th></tr></table><p class="muted small">提交后分数锁定，评委本人不能再修改。</p>`, "确认提交");
   if (!ok) return;
@@ -729,6 +734,15 @@ function groupSelect(){
 function bindGroupSelect(){ const g = $("#gsel"); if (g) g.addEventListener("change", () => { S.groupFilter = g.value; S.lastSig = ""; g.blur(); renderAdmin(false, true); }); }
 
 /* ---- 赛程与选手 ---- */
+/* 让选手表格占满窗口剩余高度：上面的内容和表头不动，只滚动表格行 */
+function fitRunScroll(){
+  const el = document.querySelector(".runscroll"); if (!el) return;
+  const keep = el.scrollTop;
+  const top = el.getBoundingClientRect().top + window.scrollY;
+  el.style.maxHeight = Math.max(260, window.innerHeight - top - 52) + "px";
+  el.scrollTop = keep;
+}
+window.addEventListener("resize", fitRunScroll);
 function viewRun(v){
   const st = S.settings, J = st.judges.length;
   const openNow = S.contestants.find(x => x.status === "open");   // 同一时间只允许一位选手处于“评分中”
@@ -761,7 +775,7 @@ function viewRun(v){
       return left.length ? `<b style="color:var(--red)">${left.map(esc).join("、")}</b>　<span class="muted small">（选手 ${esc(openNow.no)}，已提交 ${J - left.length}/${J}）</span>`
                          : `<b style="color:var(--ok)">全部评委已提交</b>　<span class="muted small">（选手 ${esc(openNow.no)}）</span>`;
     })()}</div>
-    <div class="tscroll"><table>
+    <div class="tscroll runscroll"><table>
       <tr><th>顺序</th><th>抽签号</th><th>姓名</th><th>组别</th><th>学校</th><th>题目</th><th class="c">已提交</th><th class="c">实际用时</th><th class="c">时间扣分</th><th class="c">其他罚分</th><th class="noprint"></th></tr>
       ${S.contestants.map((c, i) => {
         if (!inGroup(c)) return "";
@@ -780,6 +794,7 @@ function viewRun(v){
     </table></div>
   </div>`;
   bindGroupSelect();
+  fitRunScroll();
   $("#cursel").addEventListener("change", e => setCurrent(e.target.value, e.target));
   v.querySelectorAll("tr[data-cid]").forEach(tr => {
     const cid = tr.dataset.cid, c = S.contestants.find(x => x.id === cid);
